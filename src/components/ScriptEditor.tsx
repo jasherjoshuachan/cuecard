@@ -26,8 +26,8 @@ export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave
         style={[styles.screen, {
             paddingTop: insets.top + space(1),
             paddingBottom: insets.bottom + space(1),
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
+            paddingLeft: space(2) + insets.left,
+            paddingRight: space(2) + insets.right,
           }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
@@ -69,7 +69,7 @@ export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: space(2), gap: space(1.5) },
+  screen: { flex: 1, backgroundColor: colors.background, gap: space(1.5) },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   cancel: { color: colors.textSecondary, fontSize: 17 },
   count: { ...type.header, color: colors.textSecondary },

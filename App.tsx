@@ -382,19 +382,22 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }]}
         onLayout={(e) => setClearBottom(e.nativeEvent.layout.y)}
       >
-        {recording && (
-          <View style={styles.timer} accessibilityLabel={`Recording ${mm} minutes ${ss} seconds`}>
-            <View style={styles.timerDot} />
-            <Text style={styles.timerText}>
-              {mm}:{ss}
-            </Text>
-          </View>
-        )}
-        {saved && !pending && (
-          <View style={styles.toast} accessibilityLiveRegion="polite">
-            <Text style={styles.toastText}>✓ {saved}</Text>
-          </View>
-        )}
+        {/* Fixed-height slot so the timer or toast never moves the controls (and the face band edge). */}
+        <View style={styles.statusSlot}>
+          {recording && (
+            <View style={styles.timer} accessibilityLabel={`Recording ${mm} minutes ${ss} seconds`}>
+              <View style={styles.timerDot} />
+              <Text style={styles.timerText}>
+                {mm}:{ss}
+              </Text>
+            </View>
+          )}
+          {saved && !pending && (
+            <View style={styles.toast} accessibilityLiveRegion="polite">
+              <Text style={styles.toastText}>✓ {saved}</Text>
+            </View>
+          )}
+        </View>
         {hasScenes && (
           <SceneDots states={dotStates} current={current} disabled={locked} onPick={(i) => update({ current: i })} />
         )}
@@ -488,6 +491,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(1.5),
     paddingVertical: 4,
   },
+  statusSlot: { height: 28, justifyContent: 'center', alignItems: 'center' },
   toast: {
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
