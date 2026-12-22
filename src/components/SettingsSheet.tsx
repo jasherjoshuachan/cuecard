@@ -1,4 +1,5 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GUIDE_OPTIONS } from '../safeZones';
 import type { Settings } from '../store';
 import { colors, radius, scriptSize, space, type } from '../theme';
@@ -18,6 +19,7 @@ type Props = {
 
 /** Every camera and reading setting in one sheet, so the main screen stays clear. */
 export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, maxFps, landscape }: Props) {
+  const safe = useSafeAreaInsets();
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
   const step = (v: number) => {
     if (!exposureRange) return;
@@ -26,7 +28,17 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close settings" />
-      <View style={styles.sheet}>
+      {/* Keep clear of the notch and home bar, which sit at the sides in landscape. */}
+      <View
+        style={[
+          styles.sheet,
+          {
+            paddingLeft: space(2) + safe.left,
+            paddingRight: space(2) + safe.right,
+            paddingBottom: space(2) + safe.bottom,
+          },
+        ]}
+      >
         <View style={styles.head}>
           <Text style={styles.title}>Settings</Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={12}>

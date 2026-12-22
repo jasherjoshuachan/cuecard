@@ -3,11 +3,11 @@ import type { Rect } from '../frame';
 import type { Insets } from '../safeZones';
 import { colors, type } from '../theme';
 
-type Props = { frame: Rect; insets: Insets | null; faceBand: boolean; landscape: boolean };
+/** band: face band in screen points (see src/faceBand.ts), or null when switched off. */
+type Props = { frame: Rect; insets: Insets | null; band: { top: number; bottom: number } | null };
 
 /** Safe-zone lines and the face band, drawn exactly over the recorded frame. Never recorded. */
-export function Guides({ frame, insets, faceBand, landscape }: Props) {
-  const band = landscape ? { top: 0.15, bottom: 0.6 } : { top: 0.18, bottom: 0.48 };
+export function Guides({ frame, insets, band }: Props) {
   return (
     <View pointerEvents="none" style={[styles.abs, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}>
       {insets && (
@@ -40,8 +40,8 @@ export function Guides({ frame, insets, faceBand, landscape }: Props) {
           />
         </>
       )}
-      {faceBand && (
-        <View style={[styles.band, { top: band.top * frame.height, height: (band.bottom - band.top) * frame.height }]}>
+      {band && (
+        <View style={[styles.band, { top: band.top - frame.y, height: band.bottom - band.top }]}>
           <Text style={styles.bandLabel}>Keep your face in the band</Text>
         </View>
       )}

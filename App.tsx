@@ -30,6 +30,7 @@ import { Guides } from './src/components/Guides';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
 import { SettingsSheet } from './src/components/SettingsSheet';
+import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { insetsFor } from './src/safeZones';
 import {
@@ -92,6 +93,15 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const landscape = W > H;
   const frame = useMemo(() => videoFrame(W, H), [W, H]);
   const safe = useSafeAreaInsets();
+  // Measured edges of the cue card (top) and the record controls (bottom), for the face band.
+  const [clearTop, setClearTop] = useState(0);
+  const [clearBottom, setClearBottom] = useState(H);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(null), 1800);
+    return () => clearTimeout(t);
+  }, [saved]);
 
   const [project, setProject] = useState<Project>(
     () => loadProject() ?? { scenes: [], current: 0, settings: DEFAULT_SETTINGS },
@@ -177,7 +187,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     }
   };
 
-  const keep = (advance: boolean) => {
+  /** Saves the take, replacing any earlier one, and moves on to the next scene. */
+  const keep = () => {
     if (!pending) return;
     const s = scenes[pending.scene];
     let name: string;
@@ -191,7 +202,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     deleteClip(s.clip); // only after the new take is safely in place
     const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1 } : sc));
     setPending(null);
-    update({ scenes: next, current: advance ? Math.min(pending.scene + 1, scenes.length - 1) : pending.scene });
+    update({ scenes: next, current: Math.min(pending.scene + 1, scenes.length - 1) });
+    setSaved(`Scene ${pending.scene + 1} saved`);
   };
 
   const retake = () => {
@@ -315,10 +327,17 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         </View>
       )}
 
-      <Guides frame={frame} insets={insetsFor(settings.guide, landscape)} faceBand={settings.faceBand} landscape={landscape} />
+      <Guides
+        frame={frame}
+        insets={insetsFor(settings.guide, landscape)}
+        band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape) : null}
+      />
 
       {/* Top: scene header and the cue card, right under the lens. */}
-      <View style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}>
+      <View
+        style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}
+        onLayout={(e) => setClearTop(e.nativeEvent.layout.height)}
+      >
         <View style={styles.headerRow}>
           <IconButton label="Edit script" glyph="✎" disabled={locked} onPress={() => setEditor(true)} />
           <View style={styles.sceneNav}>
@@ -359,7 +378,10 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       </View>
 
       {/* Bottom: record flow. */}
-      <View style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }]}>
+      <View
+        style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }]}
+        onLayout={(e) => setClearBottom(e.nativeEvent.layout.y)}
+      >
         {recording && (
           <View style={styles.timer} accessibilityLabel={`Recording ${mm} minutes ${ss} seconds`}>
             <View style={styles.timerDot} />
@@ -368,18 +390,23 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             </Text>
           </View>
         )}
-        {hasScenes && <SceneDots states={dotStates} current={current} />}
+        {saved && !pending && (
+          <View style={styles.toast} accessibilityLiveRegion="polite">
+            <Text style={styles.toastText}>✓ {saved}</Text>
+          </View>
+        )}
+        {hasScenes && (
+          <SceneDots states={dotStates} current={current} disabled={locked} onPick={(i) => update({ current: i })} />
+        )}
         {pending ? (
           <View style={styles.reviewRow}>
-            <Pill label="Retake" onPress={retake} />
-            {pending.scene < scenes.length - 1 ? (
-              <>
-                <Pill label="Keep" onPress={() => keep(false)} />
-                <Pill label="Keep & next ›" active onPress={() => keep(true)} />
-              </>
-            ) : (
-              <Pill label="Keep" active onPress={() => keep(false)} />
-            )}
+            <Pill label="Retake" a11y="Delete this take and record again" onPress={retake} />
+            <Pill
+              label={pending.scene < scenes.length - 1 ? `Keep · Scene ${pending.scene + 2} ›` : 'Keep'}
+              a11y="Save this take"
+              active
+              onPress={keep}
+            />
           </View>
         ) : (
           <View style={styles.controlRow}>
@@ -461,6 +488,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(1.5),
     paddingVertical: 4,
   },
+  toast: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(1.5),
+    paddingVertical: 4,
+  },
+  toastText: { ...type.label, color: colors.success },
   timerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.record },
   timerText: { ...type.timer, color: colors.record },
   emptyCard: {

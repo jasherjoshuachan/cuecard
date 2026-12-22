@@ -44,19 +44,39 @@ export function RecordButton({ recording, onPress, disabled }: { recording: bool
   );
 }
 
-export function SceneDots({ states, current }: { states: ('empty' | 'recorded' | 'pending')[]; current: number }) {
+/** One dot per scene; tap a dot to jump to that scene. */
+export function SceneDots({
+  states,
+  current,
+  onPick,
+  disabled,
+}: {
+  states: ('empty' | 'recorded' | 'pending')[];
+  current: number;
+  onPick: (i: number) => void;
+  disabled?: boolean;
+}) {
   return (
     <View style={styles.dots} accessibilityLabel={`${states.filter((s) => s === 'recorded').length} of ${states.length} scenes recorded`}>
       {states.map((s, i) => (
-        <View
+        <Pressable
           key={i}
-          style={[
-            styles.dotSmall,
-            s === 'recorded' && { backgroundColor: colors.success, borderColor: colors.success },
-            s === 'pending' && { backgroundColor: colors.warning, borderColor: colors.warning },
-            i === current && styles.dotCurrent,
-          ]}
-        />
+          onPress={() => onPick(i)}
+          disabled={disabled}
+          hitSlop={6}
+          style={styles.dotHit}
+          accessibilityRole="button"
+          accessibilityLabel={`Go to scene ${i + 1}${s === 'recorded' ? ', recorded' : ''}`}
+        >
+          <View
+            style={[
+              styles.dotSmall,
+              s === 'recorded' && { backgroundColor: colors.success, borderColor: colors.success },
+              s === 'pending' && { backgroundColor: colors.warning, borderColor: colors.warning },
+              i === current && styles.dotCurrent,
+            ]}
+          />
+        </Pressable>
       ))}
     </View>
   );
@@ -88,7 +108,8 @@ const styles = StyleSheet.create({
   },
   dot: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.record },
   stop: { width: 28, height: 28, borderRadius: 6, backgroundColor: colors.record },
-  dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', flexWrap: 'wrap' },
+  dots: { flexDirection: 'row', gap: 2, justifyContent: 'center', flexWrap: 'wrap' },
+  dotHit: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   dotSmall: { width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: colors.textMuted },
   dotCurrent: { transform: [{ scale: 1.5 }], borderColor: colors.text },
 });

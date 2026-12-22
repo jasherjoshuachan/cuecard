@@ -23,7 +23,12 @@ export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel} supportedOrientations={['portrait', 'landscape']}>
       <KeyboardAvoidingView
-        style={[styles.screen, { paddingTop: insets.top + space(1), paddingBottom: insets.bottom + space(1) }]}
+        style={[styles.screen, {
+            paddingTop: insets.top + space(1),
+            paddingBottom: insets.bottom + space(1),
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.head}>
