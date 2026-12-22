@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+ios/
+android/
+*.apk
+.DS_Store
+.playwright-mcp/
+# reference screenshots are third-party images: kept local, not published
+docs/brief/refs/

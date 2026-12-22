@@ -1,0 +1,121 @@
+# Cuecard build brief
+
+Approved by Jasher, 23 Dec 2026. Values marked (assumed) were not asked for directly; change them freely.
+
+## Readiness gate
+
+- [x] Every field below is filled. No blanks, no "TBD".
+- [x] No field contains only an adjective.
+- [x] At least 2 reference sources, with screenshots saved in `docs/brief/refs/` (local only, gitignored: third-party images).
+- [x] At least 1 anti-reference, with a reason.
+- [x] Real sample data on disk, longest realistic string included (`docs/brief/data/`).
+- [x] Direction in one sentence (section 2).
+
+---
+
+## 1. Job
+
+- **What the user does:** reads one scene, rehearses it out loud with nothing recording, records it, retakes or moves to the next scene, then exports.
+- **Who / how often:** Jasher first, then anyone creating short videos. A few videos a week, 10 to 20 minutes a session.
+- **Most important object on screen:** the current scene's words, sitting just under the front camera lens.
+- **Source of the idea:** the SceneCut AI app seen in an Instagram reel (22 Dec 2026). Jasher's spec, same day: "the scene words are there ready before the shot is taken. There's a play/pause button that is pressed when I'm ready to record. Once I'm done with that scene, I can toggle to the next scene, practice speaking it loudly first before recording." Also: no word tracking, camera settings (brightness, front/back), safe-zone guides in portrait and landscape, "lightweight, and fast, not bloated".
+
+### Version 1 scope (approved)
+
+| Feature | Detail |
+|---|---|
+| Script in | Paste a whole script. Split on lines matching `Scene N` (case-insensitive) or, if there are none, on blank lines. Each scene can be edited after splitting |
+| Scene card | Static text. No word tracking, no auto-scroll. Max 4 lines visible, then scrolls inside the card by finger |
+| Rehearse | The default state: live preview, nothing recording |
+| Record / stop | One button. Script shows on screen but is never in the saved video |
+| After stop | Keep / Retake / Next. A retake replaces the clip; the old one is kept until Keep is tapped |
+| Scene navigation | Back / next arrows plus "Scene 3 of 8". Dots: empty, recorded, retake pending |
+| Camera | Front / back, exposure bias slider, zoom (pinch + 0.5x / 1x / 2x chips where the lens has them), 1080p or 4K, 30 or 60 fps |
+| External mic | Uses whatever mic the phone routes (wired or wireless take over automatically). An in-app mic picker is version 2 (assumed) |
+| Face band | Toggleable guide band where the face should sit |
+| Safe zones | Toggleable. Pick one platform or "All" (section 4 table) |
+| Orientation | Portrait and landscape. Rotating re-lays the card, guides and buttons |
+| Output | One clip per scene plus one joined video, saved to Photos / Gallery |
+| Not in v1 | Accounts, cloud, AI, captions, effects, music, in-app editor, mic picker |
+
+## 2. Direction (one sentence)
+
+> The iPhone Camera app with a cue card taped under the lens: black full-bleed preview, controls only at the edges, one red button.
+
+## 3. References
+
+| Source | What to take from it |
+|---|---|
+| Apple Camera (iOS), https://support.apple.com/guide/iphone/camera-basics-iph263472f78/ios, `refs/apple-camera-basics.jpg` | Full-bleed preview; mode and zoom chips as small pills; one large red record button centred at the bottom; flip-camera button bottom right |
+| Blackmagic Camera, https://apps.apple.com/us/app/blackmagic-camera/id6449580241, `refs/blackmagic-camera-appstore.jpg` | Pro settings (resolution, fps, exposure, guides) live in one settings sheet, not on the main screen. Do NOT copy its dense top HUD strip |
+| SceneCut AI (reel by @richkuo7), `refs/scenecut-reel-frames.jpg` | "Scene N" header with back / next arrows; script at the top under the lens; "Keep your face in the clear band" guide; red record button |
+
+**Anti-reference:** must not look like CapCut or BIGVU, because they stack toolbars on toolbars and add upsell pop-ups and sign-up walls: the opposite of "lightweight and fast".
+
+## 4. Tokens
+
+- Background / surface / border: `#000000` / `#141414` at 72% with background blur / `rgba(255,255,255,0.12)` 1px
+- Text primary / secondary / muted: `#FFFFFF` / `#A1A1A6` / `#6E6E73`
+- Accent (exactly one): `#FF3B30`, record button and recording timer only
+- Semantic: success `#30D158` (scene recorded) / warning `#FFD60A` (retake pending; also the safe-zone lines at 60% opacity) / danger `#FF3B30` (shared with record, used only for errors in toasts)
+- Font family, headings: system (SF Pro on iOS, Roboto on Android)
+- Font family, body: system (same)
+- Font family, numerals: SF Mono / Roboto Mono (timer, durations)
+- Type scale: script 22px w600, line height 1.3, user-adjustable 18 to 32px · scene header 13px w600 · labels and chips 12px w500 · timer 15px mono w500
+- Spacing scale: 8px base (4px allowed inside chips)
+- Radius: script card 14px; chips and buttons full pill; record button circle 72px outer ring, 60px inner
+- Shadow policy: none. Blurred translucent surfaces instead
+- Safe-zone lines: 1px `#FFD60A` at 60%; blocked area dimmed with black at 25%
+- Touch targets: 44px minimum
+
+### Safe-zone insets (fractions of the frame)
+
+Source: `~/.agents/skills/video-craft/scripts/safe_zones.py`, estimates as of Aug 2026, unverified. Verify each against a real platform screenshot before release and update this table.
+
+| Guide | Aspect | Top | Bottom | Left | Right |
+|---|---|---|---|---|---|
+| Instagram Reels | 9:16 | 0.07 | 0.22 | 0.04 | 0.14 |
+| TikTok | 9:16 | 0.07 | 0.25 | 0.04 | 0.13 |
+| YouTube Shorts | 9:16 | 0.06 | 0.17 | 0.04 | 0.11 |
+| LinkedIn | 9:16 | 0.04 | 0.11 | 0.03 | 0.03 |
+| All portrait (max of each edge) | 9:16 | 0.07 | 0.25 | 0.04 | 0.14 |
+| YouTube | 16:9 | 0.04 | 0.10 | 0.03 | 0.03 |
+
+## 5. Density
+
+- Main screen holds exactly: top bar (scene header, arrows, settings gear), script card, preview with guides, bottom bar (zoom chips, record, flip), scene dots. Nothing else.
+- Script card: max 4 lines visible at 22px.
+- Settings sheet fields: 7 (resolution, fps, exposure, safe-zone guide, face band, text size, mirror text).
+- Charts: 0.
+
+## 6. Data
+
+- Sample script: `docs/brief/data/sample-script.txt` (8 scenes, our own words).
+- Sample state: `docs/brief/data/sample-state.json` (derived from the script: 2 recorded, current scene 3).
+- Longest realistic string: scene 7 of the sample script, 54 words (about 7 lines at 22px: tests card scrolling).
+- Splitter rules: `^\s*scene\s+\d+\s*[:.\-]?\s*$` lines start a scene (case-insensitive); if no such line exists, blank lines split; empty scenes dropped; a script with no breaks becomes one scene.
+- Empty state: no script yet. One "Paste script" button and a one-line hint.
+- Loading state: camera starting. Black preview with the script card already shown.
+- Error states: camera or mic permission denied (explain and link to Settings); storage full (stop recording, keep what was captured); export failed (keep clips, offer retry).
+
+## 7. Constraints
+
+- Stack: Expo (React Native, TypeScript) with `react-native-vision-camera` v5 (exposure bias, zoom and fps constraints confirmed in its docs, 22 Dec 2026). Joining clips: small native module, AVFoundation on iOS and Media3 Transformer on Android (planned, untested).
+- Platforms: iPhone and Android. Minimum OS: iOS 17, Android 10 (assumed).
+- Orientations: portrait and landscape.
+- Dark mode: the app is always dark (camera UI).
+- Lightweight: no account, no network calls, no analytics, no ads. Target install size under 40 MB (assumed). Cold start to live preview under 1.5 s on an iPhone 13 or newer (assumed).
+- Accessibility floor: text contrast 4.5:1 or better on the blurred card; 44px targets; VoiceOver / TalkBack labels on every button.
+- Repo: public, `jasherjoshuachan/cuecard`, MIT licence. Camera code may borrow from Textream (MIT) with credit.
+- Distribution: Android APK (free). iPhone via Xcode free install (7-day re-sign) until a $99/yr Apple developer account is decided.
+
+## 8. Done means
+
+- [ ] Squint test: the script card and record button read first
+- [ ] Greyscale test: the recorded / empty scene dots still read apart
+- [ ] Runs on a real iPhone and a real Android phone, portrait and landscape
+- [ ] Records 8 scenes from the sample script, retakes one, exports 8 clips plus one joined video, all playable in Photos / Gallery
+- [ ] Script is not in the saved video
+- [ ] 4K60 recorded on a phone that supports it; fallback is shown when it doesn't
+- [ ] Safe-zone lines match the inset table at both aspects
+- [ ] One-sentence test: a stranger shown the screen says "a camera with a script card"

@@ -1,0 +1,16 @@
+{
+  "_source": "derived from docs/brief/data/sample-script.txt by the scene splitter rules in BRIEF.md section 6",
+  "project": { "title": "Cuecard launch reel", "orientation": "portrait", "resolution": "4K", "fps": 60, "guides": "all-portrait", "faceBand": true },
+  "camera": { "position": "front", "zoom": 1.0, "exposureBias": 0.0 },
+  "currentScene": 3,
+  "scenes": [
+    { "n": 1, "status": "recorded", "takes": 1, "durationSec": 2.4 },
+    { "n": 2, "status": "recorded", "takes": 2, "durationSec": 3.1 },
+    { "n": 3, "status": "empty", "takes": 0 },
+    { "n": 4, "status": "empty", "takes": 0 },
+    { "n": 5, "status": "empty", "takes": 0 },
+    { "n": 6, "status": "empty", "takes": 0 },
+    { "n": 7, "status": "empty", "takes": 0 },
+    { "n": 8, "status": "empty", "takes": 0 }
+  ]
+}
