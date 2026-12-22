@@ -56,7 +56,7 @@ export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave
         />
         <Text style={styles.hint}>
           Start each scene with a line like “Scene 1”. No headings? Blank lines split the scenes.
-          {hasRecordings ? ' Using a new script clears the clips you recorded.' : ''}
+          {hasRecordings ? ' Changed or removed scenes lose their takes; unchanged scenes keep theirs.' : ''}
         </Text>
       </KeyboardAvoidingView>
     </Modal>

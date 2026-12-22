@@ -25,7 +25,7 @@ npx expo-doctor              # dependency and config checks
 
 - `App.tsx`: the one screen (permissions, camera, record and review flow, export).
 - `src/`: pure logic (`script.ts` splitter, `safeZones.ts`, `frame.ts`, `store.ts`) and `components/`.
-- `modules/clip-joiner/`: local native module that joins clips (AVFoundation on iOS, Media3 Transformer on Android).
+- `modules/clip-joiner/`: local native module that joins clips. iOS logic is in `ios/ClipJoin.swift` (no Expo import) so `mac-test/run.sh` can run it on macOS against generated clips; Android uses Media3 Transformer.
 - `tests/`: Node's built-in test runner on the pure logic (`node --test tests/`).
 
 ## Rules
@@ -37,3 +37,7 @@ npx expo-doctor              # dependency and config checks
   `app.json` or a config plugin. The `modules/*/ios|android` folders are source and are committed.
 - Builds are local (Xcode, Android SDK). No EAS cloud builds: they have a monthly cap.
 - The preview runs in `contain` mode so the safe-zone guides map exactly onto the recorded frame.
+- expo-file-system 58: `move()` and `write()` are async. Use `moveSync` / `writeSync` (or await) so a
+  step finishes before the next one; never delete an old take until the new one is in place.
+- Store clip file names, not full paths: the iOS app folder can move on update or reinstall.
+- An `AVAssetTrack` does not keep its `AVURLAsset` alive. Hold the assets until the export completes.

@@ -33,12 +33,15 @@ import { SettingsSheet } from './src/components/SettingsSheet';
 import { videoFrame } from './src/frame';
 import { insetsFor } from './src/safeZones';
 import {
-  clearMedia,
+  clipUri,
   DEFAULT_SETTINGS,
-  deleteFile,
+  deleteClip,
+  deletePath,
+  hasFootage,
   joinedOutputUri,
   keepTake,
   loadProject,
+  planScript,
   type Project,
   saveProject,
 } from './src/store';
@@ -148,7 +151,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         },
         (e) => {
           setRecording(false);
-          Alert.alert('Recording stopped', e.message);
+          // A full disk or interruption arrives as an error: keep whatever was captured.
+          const path = rec.filePath;
+          if (hasFootage(path)) {
+            setPending({ path, scene });
+            Alert.alert('Recording stopped early', `${e.message}\n\nWhat was captured is kept. Keep it or retake.`);
+          } else {
+            Alert.alert('Recording stopped', e.message);
+          }
         },
       );
       setRecording(true);
@@ -168,23 +178,41 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const keep = (advance: boolean) => {
     if (!pending) return;
     const s = scenes[pending.scene];
-    const uri = keepTake(pending.path, pending.scene, s.takes + 1);
-    deleteFile(s.clip);
-    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: uri, takes: sc.takes + 1 } : sc));
+    let name: string;
+    try {
+      name = keepTake(pending.path, pending.scene, s.takes + 1);
+    } catch (e) {
+      // The new take is still at pending.path and the old one is untouched: nothing is lost.
+      Alert.alert('Could not save this take', (e as Error).message);
+      return;
+    }
+    deleteClip(s.clip); // only after the new take is safely in place
+    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1 } : sc));
     setPending(null);
     update({ scenes: next, current: advance ? Math.min(pending.scene + 1, scenes.length - 1) : pending.scene });
   };
 
   const retake = () => {
-    if (pending) deleteFile(pending.path);
+    if (pending) deletePath(pending.path);
     setPending(null);
   };
 
   const applyScript = (texts: string[]) => {
-    clearMedia();
-    setPending(null);
-    update({ scenes: texts.map((text) => ({ text, takes: 0 })), current: 0 });
-    setEditor(false);
+    const { scenes: nextScenes, dropped } = planScript(scenes, texts);
+    const apply = () => {
+      dropped.forEach(deleteClip);
+      update({ scenes: nextScenes, current: Math.min(current, nextScenes.length - 1) });
+      setEditor(false);
+    };
+    if (dropped.length === 0) return apply();
+    Alert.alert(
+      `${dropped.length} recorded ${dropped.length === 1 ? 'take' : 'takes'} will be removed`,
+      'Scenes whose words changed, or that were removed, lose their takes. Unchanged scenes keep theirs.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove and use script', style: 'destructive', onPress: apply },
+      ],
+    );
   };
 
   const doExport = async () => {
@@ -199,15 +227,15 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     }
     try {
       setBusy('Saving clips…');
-      for (const s of recorded) await Asset.create(s.clip!);
+      for (const s of recorded) await Asset.create(clipUri(s.clip!));
       if (recorded.length > 1) {
         setBusy('Joining scenes…');
         const joined = await ClipJoiner.join(
-          recorded.map((s) => s.clip!),
+          recorded.map((s) => clipUri(s.clip!)),
           joinedOutputUri(),
         );
         await Asset.create(joined);
-        deleteFile(joined);
+        deletePath(joined);
       }
       setBusy(null);
       Alert.alert(

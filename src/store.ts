@@ -1,12 +1,19 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { clipName } from './project';
+import type { GuideId } from './safeZones';
 
-export type SceneStatus = 'empty' | 'recorded';
-export type Scene = { text: string; clip?: string; takes: number };
+export { clipName, planScript } from './project';
+
+// Note: in expo-file-system 58, move() and write() are async. Everything here uses the *Sync
+// versions so a step finishes (or throws) before the next one runs.
+
+export type { Scene } from './project';
+import type { Scene } from './project';
 export type Resolution = '1080p' | '4K';
 export type Settings = {
   resolution: Resolution;
   fps: 30 | 60;
-  guide: import('./safeZones').GuideId;
+  guide: GuideId;
   faceBand: boolean;
   scriptSize: number;
   mirrorText: boolean;
@@ -26,53 +33,76 @@ const root = new Directory(Paths.document, 'cuecard');
 const clipsDir = new Directory(root, 'clips');
 const exportDir = new Directory(root, 'export');
 const projectFile = new File(root, 'project.json');
+const projectTmp = new File(root, 'project.json.tmp');
 
 function ensureDirs() {
   for (const d of [root, clipsDir, exportDir]) if (!d.exists) d.create({ intermediates: true });
 }
 
+const asFile = (pathOrUri: string) => new File(pathOrUri.includes('://') ? pathOrUri : `file://${pathOrUri}`);
+
+/** Full URI of a scene's clip, for playback, export and joining. */
+export const clipUri = (name: string) => new File(clipsDir, clipName(name)).uri;
+
 export function loadProject(): Project | null {
   try {
     if (!projectFile.exists) return null;
     const p = JSON.parse(projectFile.textSync()) as Project;
-    // Drop clip references whose file has gone (e.g. the OS cleared storage).
-    p.scenes = p.scenes.map((s) => (s.clip && !new File(s.clip).exists ? { ...s, clip: undefined } : s));
+    p.scenes = p.scenes.map((s) => {
+      if (!s.clip) return s;
+      const name = clipName(s.clip);
+      return new File(clipsDir, name).exists ? { ...s, clip: name } : { ...s, clip: undefined };
+    });
     p.settings = { ...DEFAULT_SETTINGS, ...p.settings };
+    p.current = Math.min(Math.max(0, p.current), Math.max(0, p.scenes.length - 1));
     return p;
   } catch {
     return null;
   }
 }
 
+/** Writes to a temp file, then swaps it in, so a crash mid-write never leaves a broken project. */
 export function saveProject(p: Project) {
   ensureDirs();
-  projectFile.write(JSON.stringify(p));
+  projectTmp.writeSync(JSON.stringify(p));
+  projectTmp.moveSync(projectFile, { overwrite: true });
 }
 
-/** Moves a finished recording into the clips folder as the new take for a scene. */
+/**
+ * Moves a finished recording into the clips folder and returns its file name.
+ * Throws if the move fails, so the caller never deletes the old take for a new one that isn't there.
+ */
 export function keepTake(recordedPath: string, sceneIndex: number, takeNumber: number): string {
   ensureDirs();
-  const src = new File(recordedPath.startsWith('file://') ? recordedPath : `file://${recordedPath}`);
-  const dest = new File(clipsDir, `scene-${sceneIndex + 1}-take-${takeNumber}.mp4`);
-  if (dest.exists) dest.delete();
-  src.move(dest);
-  return dest.uri;
+  const name = `scene-${sceneIndex + 1}-take-${takeNumber}-${Date.now()}.mp4`;
+  asFile(recordedPath).moveSync(new File(clipsDir, name), { overwrite: true });
+  if (!new File(clipsDir, name).exists) throw new Error('The new take could not be saved.');
+  return name;
 }
 
-export function deleteFile(uri: string | undefined) {
-  if (!uri) return;
+export function deleteClip(name: string | undefined) {
+  if (name) deletePath(clipUri(name));
+}
+
+export function deletePath(pathOrUri: string | undefined) {
+  if (!pathOrUri) return;
   try {
-    const f = new File(uri.startsWith('file://') ? uri : `file://${uri}`);
+    const f = asFile(pathOrUri);
     if (f.exists) f.delete();
   } catch {
     // already gone
   }
 }
 
-/** Removes every clip and export: used when a new script replaces the project. */
-export function clearMedia() {
-  for (const d of [clipsDir, exportDir]) if (d.exists) d.delete();
-  ensureDirs();
+/** True when a recording left a non-empty file behind (used to keep a take after an error). */
+export function hasFootage(pathOrUri: string | undefined): boolean {
+  if (!pathOrUri) return false;
+  try {
+    const f = asFile(pathOrUri);
+    return f.exists && (f.size ?? 0) > 0;
+  } catch {
+    return false;
+  }
 }
 
 export function joinedOutputUri(): string {
