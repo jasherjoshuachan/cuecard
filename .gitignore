@@ -45,3 +45,4 @@ yarn-error.*
 *.tsbuildinfo
 
 # generated native folders
+modules/*/android/build/
