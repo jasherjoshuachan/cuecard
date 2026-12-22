@@ -1,6 +1,6 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import type { Rect } from '../frame';
 import { colors, type } from '../theme';
 
@@ -35,12 +35,20 @@ export function TakePlayer({
     return () => sub.remove();
   }, [player]);
 
+  // iOS pauses playback when the app goes to the background; pick it up again on return.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && player.play());
+    return () => sub.remove();
+  }, [player]);
+
   return (
     <Pressable
       style={[styles.box, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}
       onPress={onToggleSound}
       accessibilityRole="button"
-      accessibilityLabel={muted ? 'Play this take with sound' : 'Mute this take'}
+      accessibilityLabel={
+        failed ? 'This take can’t be played' : muted ? 'Play this take with sound' : 'Mute this take'
+      }
     >
       <VideoView
         player={player}

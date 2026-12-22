@@ -405,7 +405,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             </View>
           )}
           {playUri && (
-            <Pressable style={styles.toast} onPress={() => setMuted((m) => !m)} accessibilityRole="button">
+            <Pressable
+              style={styles.toast}
+              onPress={() => setMuted((m) => !m)}
+              accessibilityRole="button"
+              accessibilityLabel={muted ? 'Turn sound on' : 'Mute'}
+            >
               <Text style={styles.soundText} maxFontSizeMultiplier={1.2}>
                 {muted ? 'Muted · tap the video for sound' : 'Sound on · tap to mute'}
               </Text>
