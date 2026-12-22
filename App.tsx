@@ -387,14 +387,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           {recording && (
             <View style={styles.timer} accessibilityLabel={`Recording ${mm} minutes ${ss} seconds`}>
               <View style={styles.timerDot} />
-              <Text style={styles.timerText}>
+              <Text style={styles.timerText} maxFontSizeMultiplier={1.2}>
                 {mm}:{ss}
               </Text>
             </View>
           )}
-          {saved && !pending && (
+          {saved && !pending && !recording && (
             <View style={styles.toast} accessibilityLiveRegion="polite">
-              <Text style={styles.toastText}>✓ {saved}</Text>
+              <Text style={styles.toastText} maxFontSizeMultiplier={1.2}>✓ {saved}</Text>
             </View>
           )}
         </View>
