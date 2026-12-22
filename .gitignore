@@ -7,3 +7,4 @@ android/
 .playwright-mcp/
 # reference screenshots are third-party images: kept local, not published
 docs/brief/refs/
+.claude/worktrees/
