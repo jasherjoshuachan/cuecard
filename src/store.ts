@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { readAtomic, saveAtomic } from './atomicSave';
 import { clipName } from './project';
 import type { GuideId } from './safeZones';
 
@@ -32,8 +33,9 @@ export const DEFAULT_SETTINGS: Settings = {
 const root = new Directory(Paths.document, 'cuecard');
 const clipsDir = new Directory(root, 'clips');
 const exportDir = new Directory(root, 'export');
-const projectFile = new File(root, 'project.json');
-const projectTmp = new File(root, 'project.json.tmp');
+// A fresh File object every time: moveSync rewrites the moved object's uri (see atomicSave.ts).
+const projectFiles = (name: 'real' | 'tmp') =>
+  new File(root, name === 'real' ? 'project.json' : 'project.json.tmp');
 
 function ensureDirs() {
   for (const d of [root, clipsDir, exportDir]) if (!d.exists) d.create({ intermediates: true });
@@ -46,8 +48,9 @@ export const clipUri = (name: string) => new File(clipsDir, clipName(name)).uri;
 
 export function loadProject(): Project | null {
   try {
-    if (!projectFile.exists) return null;
-    const p = JSON.parse(projectFile.textSync()) as Project;
+    const text = readAtomic(projectFiles);
+    if (text === null) return null;
+    const p = JSON.parse(text) as Project;
     p.scenes = p.scenes.map((s) => {
       if (!s.clip) return s;
       const name = clipName(s.clip);
@@ -61,11 +64,19 @@ export function loadProject(): Project | null {
   }
 }
 
-/** Writes to a temp file, then swaps it in, so a crash mid-write never leaves a broken project. */
-export function saveProject(p: Project) {
-  ensureDirs();
-  projectTmp.writeSync(JSON.stringify(p));
-  projectTmp.moveSync(projectFile, { overwrite: true });
+/**
+ * Writes to a temp file, then swaps it in, so a crash mid-write never leaves a broken project.
+ * Never throws: a failed save must not take the recorder down. Returns false when it failed.
+ */
+export function saveProject(p: Project): boolean {
+  try {
+    ensureDirs();
+    saveAtomic(projectFiles, JSON.stringify(p));
+    return true;
+  } catch (e) {
+    console.warn('Cuecard: could not save the project', e);
+    return false;
+  }
 }
 
 /**

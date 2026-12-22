@@ -97,7 +97,9 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     () => loadProject() ?? { scenes: [], current: 0, settings: DEFAULT_SETTINGS },
   );
   const { scenes, current, settings } = project;
-  useEffect(() => saveProject(project), [project]);
+  useEffect(() => {
+    saveProject(project);
+  }, [project]);
 
   const [position, setPosition] = useState<'front' | 'back'>('front');
   const device = useCameraDevice(position);
