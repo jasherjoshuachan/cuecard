@@ -30,6 +30,7 @@ import { Guides } from './src/components/Guides';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
 import { SettingsSheet } from './src/components/SettingsSheet';
+import { TakePlayer } from './src/components/TakePlayer';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { insetsFor } from './src/safeZones';
@@ -38,6 +39,7 @@ import {
   DEFAULT_SETTINGS,
   deleteClip,
   deletePath,
+  fileUri,
   hasFootage,
   joinedOutputUri,
   keepTake,
@@ -134,6 +136,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
+  // Playback: the take just recorded (pending), or a kept take the user chose to watch.
+  const [watching, setWatching] = useState<string | null>(null);
+  const [muted, setMuted] = useState(true);
+  const playUri = pending ? fileUri(pending.path) : watching ? clipUri(watching) : null;
+  useEffect(() => setMuted(true), [playUri]);
 
   const videoOutput = useVideoOutput({
     targetResolution: settings.resolution === '4K' ? CommonResolutions.UHD_16_9 : CommonResolutions.FHD_16_9,
@@ -279,7 +286,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
   const onTouchMove = (e: GestureResponderEvent) => {
     const t = e.nativeEvent.touches;
-    if (t.length !== 2 || !device) return;
+    if (t.length !== 2 || !device || playUri) return;
     const dist = Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
     if (!pinch.current) pinch.current = { dist, zoom };
     const z = pinch.current.zoom * (dist / pinch.current.dist);
@@ -296,7 +303,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
-  const locked = recording || pending !== null || busy !== null;
+  const locked = recording || pending !== null || watching !== null || busy !== null;
+  const currentClip = scenes[current]?.clip;
   const dotStates = scenes.map((s, i) =>
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
@@ -311,7 +319,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       {device ? (
         <Camera
           style={StyleSheet.absoluteFill}
-          isActive={appActive && !editor}
+          isActive={appActive && !editor && !playUri}
           device={device}
           outputs={[videoOutput]}
           constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
@@ -327,11 +335,15 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         </View>
       )}
 
-      <Guides
-        frame={frame}
-        insets={insetsFor(settings.guide, landscape)}
-        band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape) : null}
-      />
+      {playUri ? (
+        <TakePlayer key={playUri} uri={playUri} frame={frame} muted={muted} onToggleSound={() => setMuted((m) => !m)} />
+      ) : (
+        <Guides
+          frame={frame}
+          insets={insetsFor(settings.guide, landscape)}
+          band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape) : null}
+        />
+      )}
 
       {/* Top: scene header and the cue card, right under the lens. */}
       <View
@@ -360,7 +372,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             <IconButton label="Settings" glyph="⚙︎" disabled={recording} onPress={() => setSheet(true)} />
           </View>
         </View>
-        {hasScenes ? (
+        {playUri ? null : hasScenes ? (
           <ScriptCard
             index={current}
             total={scenes.length}
@@ -392,7 +404,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
               </Text>
             </View>
           )}
-          {saved && !pending && !recording && (
+          {playUri && (
+            <Pressable style={styles.toast} onPress={() => setMuted((m) => !m)} accessibilityRole="button">
+              <Text style={styles.soundText} maxFontSizeMultiplier={1.2}>
+                {muted ? 'Muted · tap the video for sound' : 'Sound on · tap to mute'}
+              </Text>
+            </Pressable>
+          )}
+          {saved && !playUri && !recording && (
             <View style={styles.toast} accessibilityLiveRegion="polite">
               <Text style={styles.toastText} maxFontSizeMultiplier={1.2}>✓ {saved}</Text>
             </View>
@@ -410,6 +429,10 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
               active
               onPress={keep}
             />
+          </View>
+        ) : watching ? (
+          <View style={styles.reviewRow}>
+            <Pill label="Done" a11y="Stop watching" active onPress={() => setWatching(null)} />
           </View>
         ) : (
           <View style={styles.controlRow}>
@@ -430,6 +453,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
               onPress={recording ? stopRecording : startRecording}
             />
             <View style={[styles.side, { justifyContent: 'flex-end' }]}>
+              {currentClip && !recording && (
+                <IconButton
+                  label={`Watch the saved take of scene ${current + 1}`}
+                  glyph="▶︎"
+                  disabled={busy !== null}
+                  onPress={() => setWatching(currentClip)}
+                />
+              )}
               <IconButton
                 label={position === 'front' ? 'Use back camera' : 'Use front camera'}
                 glyph="⟲"
@@ -499,6 +530,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   toastText: { ...type.label, color: colors.success },
+  soundText: { ...type.label, color: colors.text },
   timerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.record },
   timerText: { ...type.timer, color: colors.record },
   emptyCard: {
