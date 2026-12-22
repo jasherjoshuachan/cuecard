@@ -46,6 +46,9 @@ const asFile = (pathOrUri: string) => new File(pathOrUri.includes('://') ? pathO
 /** Full URI of a scene's clip, for playback, export and joining. */
 export const clipUri = (name: string) => new File(clipsDir, clipName(name)).uri;
 
+/** A file URI for a just-recorded take, which the recorder hands back as a plain path. */
+export const fileUri = (pathOrUri: string) => asFile(pathOrUri).uri;
+
 export function loadProject(): Project | null {
   try {
     const text = readAtomic(projectFiles);
