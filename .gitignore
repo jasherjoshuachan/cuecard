@@ -1,10 +1,48 @@
 node_modules/
 .expo/
-ios/
-android/
+/ios
+/android
 *.apk
 .DS_Store
 .playwright-mcp/
 # reference screenshots are third-party images: kept local, not published
 docs/brief/refs/
 .claude/worktrees/
+
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+
+# Expo
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+modules/*/android/build/

@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Cuecard",
+    "slug": "cuecard",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#000000",
+    "ios": {
+      "bundleIdentifier": "io.github.jasherjoshuachan.cuecard",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Cuecard records your scenes with the camera.",
+        "NSMicrophoneUsageDescription": "Cuecard records your voice with each scene.",
+        "NSPhotoLibraryAddUsageDescription": "Cuecard saves your clips and the joined video to Photos."
+      }
+    },
+    "android": {
+      "package": "io.github.jasherjoshuachan.cuecard",
+      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"],
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      ["expo-media-library", { "savePhotosPermission": "Cuecard saves your clips and the joined video to Photos.", "isAccessMediaLocationEnabled": false }]
+    ]
+  }
+}

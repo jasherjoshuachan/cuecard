@@ -1,0 +1,43 @@
+# Cuecard: agent notes
+
+Scene-by-scene reading recorder for iPhone and Android. Expo (React Native, TypeScript) with
+react-native-vision-camera v5. Read `BRIEF.md` first: it is the approved spec, tokens and scope.
+
+## Expo has changed: do not trust training data
+
+Expo ships breaking changes every SDK release. Before touching an Expo or React Native API, read the
+`expo` major version in `package.json` and check the matching docs at
+`https://docs.expo.dev/versions/v<major>.0.0/` (index: https://docs.expo.dev/llms.txt). Prefer the
+installed type definitions in `node_modules/` over memory: expo-file-system (File/Directory/Paths) and
+expo-media-library (`Asset.create`) both changed shape in SDK 58.
+
+## Commands
+
+```bash
+npx expo install <package>   # always, so versions match the SDK
+scripts/verify.sh            # typecheck + unit tests; run before every commit
+npx expo run:ios             # build + run on simulator or a connected iPhone
+npx expo run:android         # build + run on a connected Android phone or emulator
+npx expo-doctor              # dependency and config checks
+```
+
+## Layout
+
+- `App.tsx`: the one screen (permissions, camera, record and review flow, export).
+- `src/`: pure logic (`script.ts` splitter, `safeZones.ts`, `frame.ts`, `store.ts`) and `components/`.
+- `modules/clip-joiner/`: local native module that joins clips. iOS logic is in `ios/ClipJoin.swift` (no Expo import) so `mac-test/run.sh` can run it on macOS against generated clips; Android uses Media3 Transformer.
+- `tests/`: Node's built-in test runner on the pure logic (`node --test tests/`).
+
+## Rules
+
+- Lightweight is a requirement: no account, network calls, analytics, ads, icon fonts or gesture libraries.
+  Ask before adding any dependency.
+- No Expo Router: it is a one-screen app with two modals.
+- `ios/` and `android/` at the root are generated (`npx expo prebuild`). Never edit them; configure in
+  `app.json` or a config plugin. The `modules/*/ios|android` folders are source and are committed.
+- Builds are local (Xcode, Android SDK). No EAS cloud builds: they have a monthly cap.
+- The preview runs in `contain` mode so the safe-zone guides map exactly onto the recorded frame.
+- expo-file-system 58: `move()` and `write()` are async. Use `moveSync` / `writeSync` (or await) so a
+  step finishes before the next one; never delete an old take until the new one is in place.
+- Store clip file names, not full paths: the iOS app folder can move on update or reinstall.
+- An `AVAssetTrack` does not keep its `AVURLAsset` alive. Hold the assets until the export completes.
