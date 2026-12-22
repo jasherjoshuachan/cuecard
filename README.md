@@ -1,0 +1,42 @@
+# Cuecard
+
+A free, open-source camera for reading a script one scene at a time.
+
+Paste a script. Cuecard splits it into scenes and shows one scene's words right under the lens.
+Read it out loud as many times as you like (nothing records yet), tap record when you're ready,
+then keep it, retake it, or move to the next scene. At the end you get one clip per scene and one
+joined video in your camera roll.
+
+No account, no cloud, no AI, no ads. Everything stays on your phone.
+
+## Features
+
+- Scene-by-scene cue card: static text, no word tracking, scrolls by finger when a scene is long
+- Rehearse, record, keep or retake, next
+- Front and back camera, brightness, zoom (pinch or 0.5× / 1× / 2×), 1080p or 4K, 30 or 60 fps
+- Safe-zone guides for Reels, TikTok, Shorts and LinkedIn (or all at once), YouTube in landscape
+- Face band guide, adjustable text size, mirrored text for teleprompter glass
+- Portrait and landscape
+- Exports each scene plus one joined video to Photos / Gallery
+
+Splitting rules: a line like `Scene 1` (or `scene 2:`) starts a scene. With no such lines, blank
+lines split the scenes.
+
+Safe-zone insets are estimates (Aug 2026) and will be checked against real platform screenshots.
+
+## Build it
+
+Requires Node (see `.node-version`), Xcode for iPhone, and the Android SDK (Java 17) for Android.
+
+```bash
+npm ci
+npx expo run:ios       # simulator or a connected iPhone
+npx expo run:android   # emulator or a connected Android phone
+scripts/verify.sh      # typecheck + unit tests
+```
+
+The camera only works on a real phone. The simulator shows the layout with no camera feed.
+
+## Licence
+
+MIT. See `LICENSE`.

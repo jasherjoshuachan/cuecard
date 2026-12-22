@@ -1,0 +1,448 @@
+import { useKeepAwake } from 'expo-keep-awake';
+import { Asset, requestPermissionsAsync } from 'expo-media-library';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  type GestureResponderEvent,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  Camera,
+  CommonResolutions,
+  type Recorder,
+  useCameraDevice,
+  useCameraPermission,
+  useMicrophonePermission,
+  useVideoOutput,
+} from 'react-native-vision-camera';
+import ClipJoiner from './modules/clip-joiner';
+import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
+import { Guides } from './src/components/Guides';
+import { ScriptCard } from './src/components/ScriptCard';
+import { ScriptEditor } from './src/components/ScriptEditor';
+import { SettingsSheet } from './src/components/SettingsSheet';
+import { videoFrame } from './src/frame';
+import { insetsFor } from './src/safeZones';
+import {
+  clearMedia,
+  DEFAULT_SETTINGS,
+  deleteFile,
+  joinedOutputUri,
+  keepTake,
+  loadProject,
+  type Project,
+  saveProject,
+} from './src/store';
+import { colors, radius, space, type } from './src/theme';
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <PermissionGate />
+    </SafeAreaProvider>
+  );
+}
+
+type Pending = { path: string; scene: number };
+
+function PermissionGate() {
+  useKeepAwake();
+  const camPerm = useCameraPermission();
+  const micPerm = useMicrophonePermission();
+  const [asked, setAsked] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      if (!camPerm.hasPermission && camPerm.canRequestPermission) await camPerm.requestPermission();
+      if (!micPerm.hasPermission && micPerm.canRequestPermission) await micPerm.requestPermission();
+      setAsked(true);
+    })();
+    // Ask once on launch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!camPerm.hasPermission) {
+    if (!asked) return <View style={styles.fill} />;
+    return (
+      <View style={[styles.fill, styles.center, { padding: space(4), gap: space(2) }]}>
+        <Text style={styles.emptyTitle}>Cuecard needs the camera</Text>
+        <Text style={styles.emptyText}>Turn on Camera and Microphone for Cuecard in Settings, then come back.</Text>
+        <Pill label="Open Settings" onPress={() => Linking.openSettings()} />
+      </View>
+    );
+  }
+  return <RecorderScreen micGranted={micPerm.hasPermission} />;
+}
+
+function RecorderScreen({ micGranted }: { micGranted: boolean }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const landscape = W > H;
+  const frame = useMemo(() => videoFrame(W, H), [W, H]);
+  const safe = useSafeAreaInsets();
+
+  const [project, setProject] = useState<Project>(
+    () => loadProject() ?? { scenes: [], current: 0, settings: DEFAULT_SETTINGS },
+  );
+  const { scenes, current, settings } = project;
+  useEffect(() => saveProject(project), [project]);
+
+  const [position, setPosition] = useState<'front' | 'back'>('front');
+  const device = useCameraDevice(position);
+  const neutralZoom = device ? (device.zoomLensSwitchFactors[0] ?? device.minZoom) : 1;
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => setZoom(neutralZoom), [device?.id, neutralZoom]);
+  const [exposure, setExposure] = useState(0);
+  const exposureRange =
+    device?.supportsExposureBias ? { min: device.minExposureBias, max: device.maxExposureBias } : null;
+  const maxFps = device ? Math.max(0, ...device.supportedFPSRanges.map((r) => r.max)) : 60;
+
+  const [appActive, setAppActive] = useState(true);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
+
+  const [sheet, setSheet] = useState(false);
+  const [editor, setEditor] = useState(scenes.length === 0);
+  const [recording, setRecording] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const recorder = useRef<Recorder | null>(null);
+
+  const videoOutput = useVideoOutput({
+    targetResolution: settings.resolution === '4K' ? CommonResolutions.UHD_16_9 : CommonResolutions.FHD_16_9,
+    enableAudio: micGranted,
+    fileType: 'mp4',
+  });
+
+  useEffect(() => {
+    if (!recording) return;
+    const started = Date.now();
+    setElapsed(0);
+    const t = setInterval(() => setElapsed((Date.now() - started) / 1000), 250);
+    return () => clearInterval(t);
+  }, [recording]);
+
+  const update = useCallback((patch: Partial<Project>) => setProject((p) => ({ ...p, ...patch })), []);
+
+  const startRecording = async () => {
+    try {
+      const rec = await videoOutput.createRecorder({});
+      recorder.current = rec;
+      const scene = current;
+      await rec.startRecording(
+        (path) => {
+          setRecording(false);
+          setPending({ path, scene });
+        },
+        (e) => {
+          setRecording(false);
+          Alert.alert('Recording stopped', e.message);
+        },
+      );
+      setRecording(true);
+    } catch (e) {
+      Alert.alert('Could not start recording', (e as Error).message);
+    }
+  };
+
+  const stopRecording = async () => {
+    try {
+      await recorder.current?.stopRecording();
+    } catch (e) {
+      Alert.alert('Could not stop recording', (e as Error).message);
+    }
+  };
+
+  const keep = (advance: boolean) => {
+    if (!pending) return;
+    const s = scenes[pending.scene];
+    const uri = keepTake(pending.path, pending.scene, s.takes + 1);
+    deleteFile(s.clip);
+    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: uri, takes: sc.takes + 1 } : sc));
+    setPending(null);
+    update({ scenes: next, current: advance ? Math.min(pending.scene + 1, scenes.length - 1) : pending.scene });
+  };
+
+  const retake = () => {
+    if (pending) deleteFile(pending.path);
+    setPending(null);
+  };
+
+  const applyScript = (texts: string[]) => {
+    clearMedia();
+    setPending(null);
+    update({ scenes: texts.map((text) => ({ text, takes: 0 })), current: 0 });
+    setEditor(false);
+  };
+
+  const doExport = async () => {
+    const recorded = scenes.filter((s) => s.clip);
+    const perm = await requestPermissionsAsync(true);
+    if (!perm.granted) {
+      Alert.alert('Photos access needed', 'Allow Cuecard to add to Photos in Settings.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+      return;
+    }
+    try {
+      setBusy('Saving clips…');
+      for (const s of recorded) await Asset.create(s.clip!);
+      if (recorded.length > 1) {
+        setBusy('Joining scenes…');
+        const joined = await ClipJoiner.join(
+          recorded.map((s) => s.clip!),
+          joinedOutputUri(),
+        );
+        await Asset.create(joined);
+        deleteFile(joined);
+      }
+      setBusy(null);
+      Alert.alert(
+        'Saved to Photos',
+        recorded.length > 1 ? `${recorded.length} clips and one joined video.` : '1 clip.',
+      );
+    } catch (e) {
+      setBusy(null);
+      Alert.alert('Export failed', `${(e as Error).message}\n\nYour clips are still here. Try again.`);
+    }
+  };
+
+  const exportAll = () => {
+    const missing = scenes.filter((s) => !s.clip).length;
+    if (missing === 0) return doExport();
+    Alert.alert(
+      `${missing} ${missing === 1 ? 'scene is' : 'scenes are'} not recorded`,
+      `Export the ${scenes.length - missing} you have?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Export', onPress: doExport },
+      ],
+    );
+  };
+
+  // Pinch to zoom, without extra gesture libraries.
+  const pinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const onTouchMove = (e: GestureResponderEvent) => {
+    const t = e.nativeEvent.touches;
+    if (t.length !== 2 || !device) return;
+    const dist = Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+    if (!pinch.current) pinch.current = { dist, zoom };
+    const z = pinch.current.zoom * (dist / pinch.current.dist);
+    setZoom(Math.min(Math.min(device.maxZoom, neutralZoom * 10), Math.max(device.minZoom, z)));
+  };
+
+  const zoomChips = device
+    ? [
+        device.minZoom < neutralZoom ? { label: '.5', z: device.minZoom } : null,
+        { label: '1×', z: neutralZoom },
+        device.maxZoom >= neutralZoom * 2 ? { label: '2', z: neutralZoom * 2 } : null,
+      ].filter((c): c is { label: string; z: number } => c !== null)
+    : [];
+
+  const hasScenes = scenes.length > 0;
+  const anyRecorded = scenes.some((s) => s.clip);
+  const locked = recording || pending !== null || busy !== null;
+  const dotStates = scenes.map((s, i) =>
+    pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
+  );
+  const cardWidth = Math.min(frame.width - space(4), landscape ? frame.width * 0.6 : 560);
+  const mm = Math.floor(elapsed / 60);
+  const ss = Math.floor(elapsed % 60)
+    .toString()
+    .padStart(2, '0');
+
+  return (
+    <View style={styles.fill} onTouchMove={onTouchMove} onTouchEnd={() => (pinch.current = null)}>
+      {device ? (
+        <Camera
+          style={StyleSheet.absoluteFill}
+          isActive={appActive && !editor}
+          device={device}
+          outputs={[videoOutput]}
+          constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
+          zoom={zoom}
+          exposure={exposureRange ? exposure : undefined}
+          orientationSource="interface"
+          resizeMode="contain"
+          onError={(e) => Alert.alert('Camera error', e.message)}
+        />
+      ) : (
+        <View style={[styles.fill, styles.center]}>
+          <ActivityIndicator color={colors.text} />
+        </View>
+      )}
+
+      <Guides frame={frame} insets={insetsFor(settings.guide, landscape)} faceBand={settings.faceBand} landscape={landscape} />
+
+      {/* Top: scene header and the cue card, right under the lens. */}
+      <View style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}>
+        <View style={styles.headerRow}>
+          <IconButton label="Edit script" glyph="✎" disabled={locked} onPress={() => setEditor(true)} />
+          <View style={styles.sceneNav}>
+            <IconButton
+              label="Previous scene"
+              glyph="‹"
+              disabled={locked || current === 0}
+              onPress={() => update({ current: current - 1 })}
+            />
+            <Text style={styles.sceneLabel}>{hasScenes ? `Scene ${current + 1} of ${scenes.length}` : 'No script'}</Text>
+            <IconButton
+              label="Next scene"
+              glyph="›"
+              disabled={locked || current >= scenes.length - 1}
+              onPress={() => update({ current: current + 1 })}
+            />
+          </View>
+          <View style={styles.headerRight}>
+            <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={exportAll} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={recording} onPress={() => setSheet(true)} />
+          </View>
+        </View>
+        {hasScenes ? (
+          <ScriptCard
+            index={current}
+            total={scenes.length}
+            text={scenes[current].text}
+            size={settings.scriptSize}
+            mirror={settings.mirrorText}
+            width={cardWidth}
+          />
+        ) : (
+          <Pressable style={[styles.emptyCard, { width: cardWidth }]} onPress={() => setEditor(true)} accessibilityRole="button">
+            <Text style={styles.emptyTitle}>Paste script</Text>
+            <Text style={styles.emptyText}>Start each scene with “Scene 1”, “Scene 2”…</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {/* Bottom: record flow. */}
+      <View style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }]}>
+        {recording && (
+          <View style={styles.timer} accessibilityLabel={`Recording ${mm} minutes ${ss} seconds`}>
+            <View style={styles.timerDot} />
+            <Text style={styles.timerText}>
+              {mm}:{ss}
+            </Text>
+          </View>
+        )}
+        {hasScenes && <SceneDots states={dotStates} current={current} />}
+        {pending ? (
+          <View style={styles.reviewRow}>
+            <Pill label="Retake" onPress={retake} />
+            {pending.scene < scenes.length - 1 ? (
+              <>
+                <Pill label="Keep" onPress={() => keep(false)} />
+                <Pill label="Keep & next ›" active onPress={() => keep(true)} />
+              </>
+            ) : (
+              <Pill label="Keep" active onPress={() => keep(false)} />
+            )}
+          </View>
+        ) : (
+          <View style={styles.controlRow}>
+            <View style={[styles.side, { justifyContent: 'flex-start' }]}>
+              {zoomChips.map((c) => (
+                <Pill
+                  key={c.label}
+                  label={c.label}
+                  a11y={`Zoom ${c.label}`}
+                  active={Math.abs(zoom - c.z) < 0.05}
+                  onPress={() => setZoom(c.z)}
+                />
+              ))}
+            </View>
+            <RecordButton
+              recording={recording}
+              disabled={!hasScenes || !device || busy !== null}
+              onPress={recording ? stopRecording : startRecording}
+            />
+            <View style={[styles.side, { justifyContent: 'flex-end' }]}>
+              <IconButton
+                label={position === 'front' ? 'Use back camera' : 'Use front camera'}
+                glyph="⟲"
+                disabled={recording}
+                onPress={() => setPosition(position === 'front' ? 'back' : 'front')}
+              />
+            </View>
+          </View>
+        )}
+      </View>
+
+      {busy && (
+        <View style={[StyleSheet.absoluteFill, styles.center, styles.busy]}>
+          <ActivityIndicator color={colors.text} />
+          <Text style={styles.emptyText}>{busy}</Text>
+        </View>
+      )}
+
+      <SettingsSheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        settings={settings}
+        onChange={(s) => update({ settings: s })}
+        exposure={exposure}
+        exposureRange={exposureRange}
+        onExposure={setExposure}
+        maxFps={maxFps}
+        landscape={landscape}
+      />
+      <ScriptEditor
+        visible={editor}
+        initial={scenes.map((s, i) => `Scene ${i + 1}\n${s.text}`).join('\n\n')}
+        hasRecordings={anyRecorded}
+        onCancel={() => setEditor(false)}
+        onSave={applyScript}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: colors.background },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space(1) },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(1) },
+  sceneNav: { flexDirection: 'row', alignItems: 'center' },
+  sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
+  headerRight: { flexDirection: 'row' },
+  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, gap: space(1.5), alignItems: 'center' },
+  controlRow: { flexDirection: 'row', alignItems: 'center', width: '100%', paddingHorizontal: space(2) },
+  side: { flex: 1, flexDirection: 'row', gap: space(0.5), alignItems: 'center' },
+  reviewRow: { flexDirection: 'row', gap: space(1), minHeight: 72, alignItems: 'center' },
+  timer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(1.5),
+    paddingVertical: 4,
+  },
+  timerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.record },
+  timerText: { ...type.timer, color: colors.record },
+  emptyCard: {
+    alignSelf: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space(2),
+    gap: 4,
+  },
+  emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  emptyText: { ...type.label, color: colors.textSecondary, textAlign: 'center' },
+  busy: { backgroundColor: 'rgba(0,0,0,0.6)', gap: space(1) },
+});

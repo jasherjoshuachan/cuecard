@@ -1,0 +1,112 @@
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { GUIDE_OPTIONS } from '../safeZones';
+import type { Settings } from '../store';
+import { colors, radius, scriptSize, space, type } from '../theme';
+import { IconButton, Pill } from './Controls';
+
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  settings: Settings;
+  onChange: (s: Settings) => void;
+  exposure: number;
+  exposureRange: { min: number; max: number } | null;
+  onExposure: (v: number) => void;
+  maxFps: number;
+  landscape: boolean;
+};
+
+/** Every camera and reading setting in one sheet, so the main screen stays clear. */
+export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, maxFps, landscape }: Props) {
+  const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
+  const step = (v: number) => {
+    if (!exposureRange) return;
+    onExposure(Math.min(exposureRange.max, Math.max(exposureRange.min, Math.round(v * 2) / 2)));
+  };
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close settings" />
+      <View style={styles.sheet}>
+        <View style={styles.head}>
+          <Text style={styles.title}>Settings</Text>
+          <Pressable onPress={onClose} accessibilityRole="button" hitSlop={12}>
+            <Text style={styles.done}>Done</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ gap: space(2), paddingBottom: space(3) }}>
+          <Row label="Resolution">
+            {(['1080p', '4K'] as const).map((r) => (
+              <Pill key={r} label={r} active={settings.resolution === r} onPress={() => set({ resolution: r })} />
+            ))}
+          </Row>
+          <Row label="Frame rate" note={maxFps < 60 ? 'This camera tops out at 30 fps' : undefined}>
+            {([30, 60] as const).map((f) => (
+              <Pill key={f} label={`${f} fps`} active={settings.fps === f} onPress={() => set({ fps: f })} />
+            ))}
+          </Row>
+          <Row label="Brightness" note={exposureRange ? undefined : 'Not adjustable on this camera'}>
+            <IconButton label="Darker" glyph="−" disabled={!exposureRange} onPress={() => step(exposure - 0.5)} />
+            <Text style={styles.value} accessibilityLabel={`Exposure ${exposure.toFixed(1)}`}>
+              {exposure > 0 ? '+' : ''}
+              {exposure.toFixed(1)}
+            </Text>
+            <IconButton label="Brighter" glyph="+" disabled={!exposureRange} onPress={() => step(exposure + 0.5)} />
+            <Pill label="Reset" onPress={() => step(0)} />
+          </Row>
+          <Row label="Safe zones" note={landscape ? 'Landscape shows YouTube 16:9' : undefined}>
+            <View style={styles.wrap}>
+              {GUIDE_OPTIONS.map((g) => (
+                <Pill key={g.id} label={g.label} active={settings.guide === g.id} onPress={() => set({ guide: g.id })} />
+              ))}
+            </View>
+          </Row>
+          <Row label="Face band">
+            <Switch value={settings.faceBand} onValueChange={(v) => set({ faceBand: v })} accessibilityLabel="Face band" />
+          </Row>
+          <Row label="Text size">
+            <IconButton label="Smaller text" glyph="−" onPress={() => set({ scriptSize: Math.max(scriptSize.min, settings.scriptSize - 2) })} />
+            <Text style={styles.value}>{settings.scriptSize}px</Text>
+            <IconButton label="Larger text" glyph="+" onPress={() => set({ scriptSize: Math.min(scriptSize.max, settings.scriptSize + 2) })} />
+          </Row>
+          <Row label="Mirror text">
+            <Switch value={settings.mirrorText} onValueChange={(v) => set({ mirrorText: v })} accessibilityLabel="Mirror text" />
+          </Row>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function Row({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
+  return (
+    <View>
+      <View style={styles.row}>
+        <Text style={styles.label}>{label}</Text>
+        <View style={styles.controls}>{children}</View>
+      </View>
+      {note && <Text style={styles.note}>{note}</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1 },
+  sheet: {
+    backgroundColor: '#141414',
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    padding: space(2),
+    maxHeight: '75%',
+  },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space(2) },
+  title: { color: colors.text, fontSize: 17, fontWeight: '600' },
+  done: { color: colors.warning, fontSize: 17, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(2) },
+  label: { ...type.header, color: colors.text, fontSize: 15 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: space(1), flexShrink: 1 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1), justifyContent: 'flex-end' },
+  value: { ...type.timer, color: colors.text, minWidth: 44, textAlign: 'center' },
+  note: { ...type.label, color: colors.textSecondary, marginTop: 4, textAlign: 'right' },
+});
