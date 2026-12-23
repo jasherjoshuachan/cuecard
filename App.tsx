@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.6), rgba(0,0,0,0))',
+    backgroundImage: `linear-gradient(to bottom, ${colors.scrim}, rgba(0,0,0,0))`,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(1) },
   sceneNav: { flexDirection: 'row', alignItems: 'center' },

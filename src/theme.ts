@@ -11,6 +11,7 @@ export const colors = {
   warning: '#FFD60A',
   guide: 'rgba(255,214,10,0.6)',
   guideDim: 'rgba(0,0,0,0.25)',
+  scrim: 'rgba(0,0,0,0.6)',
 } as const;
 
 export const type = {

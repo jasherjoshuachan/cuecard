@@ -65,8 +65,10 @@ Approved by Jasher, 23 Dec 2026. Values marked (assumed) were not asked for dire
 - Spacing scale: 8px base (4px allowed inside chips)
 - Radius: script card 14px; chips and buttons full pill; record button circle 72px outer ring, 60px inner
 - Shadow policy: none. Blurred translucent surfaces instead
+- Scrim (header fade over a bright picture): black at 60% fading to 0%, top edge only
 - Safe-zone lines: 1px `#FFD60A` at 60%; blocked area dimmed with black at 25%
 - Touch targets: 44px minimum
+- Scene dots pill: 16px clear of each screen edge; when the dots need more than one row they split evenly (13 is 7 + 6) and the pill takes the 14px card radius
 
 ### Safe-zone insets (fractions of the frame)
 
