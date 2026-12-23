@@ -30,7 +30,7 @@ import {
 } from 'react-native-vision-camera';
 import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
-import { sceneHeaderLabel } from './src/a11y';
+import { recordedCount, sceneHeaderLabel } from './src/a11y';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
 import { Guides } from './src/components/Guides';
 import { ScriptCard } from './src/components/ScriptCard';
@@ -550,7 +550,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             />
             <Text
               style={styles.sceneLabel}
-              accessibilityLabel={sceneHeaderLabel(current, scenes.length, dotStates.filter((d) => d === 'recorded').length)}>
+              accessibilityLabel={sceneHeaderLabel(current, scenes.length, recordedCount(scenes))}>
               {hasScenes ? `Scene ${current + 1} of ${scenes.length}` : 'No script'}
             </Text>
             <IconButton

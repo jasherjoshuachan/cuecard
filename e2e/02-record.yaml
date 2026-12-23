@@ -22,3 +22,13 @@ appId: io.github.jasherjoshuachan.cuecard
 - tapOn: "Previous scene"
 - assertVisible: "~6 s to read · take [0-9]+ s"
 - assertVisible: "Watch the saved take of scene 1"
+# Reviewing a retake of a kept scene: the kept clip still counts as recorded.
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Stop recording"
+- assertVisible: "Delete this take and record again"
+- assertVisible: "Scene 1 of 2, 1 of 2 recorded"
+- tapOn: "Delete this take and record again"
+- assertVisible: "Scene 1 of 2, 1 of 2 recorded"
