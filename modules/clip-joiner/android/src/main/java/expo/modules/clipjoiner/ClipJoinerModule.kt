@@ -3,7 +3,9 @@ package expo.modules.clipjoiner
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -33,6 +35,10 @@ class ClipJoinerModule : Module() {
           val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(items)
           val composition = Composition.Builder(sequence).build()
           val transformer = Transformer.Builder(context)
+            // Pin AAC for the joined audio. Some devices (the emulator) record AMR-NB, whose
+            // encoder writes 500 ms chunks; that can stall Media3's audio/video interleaving at the
+            // first clip boundary until its watchdog fails the export with "Muxer error".
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object : Transformer.Listener {
               override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                 promise.resolve(Uri.fromFile(File(outPath)).toString())
@@ -43,6 +49,8 @@ class ClipJoinerModule : Module() {
                 exportResult: ExportResult,
                 exportException: ExportException,
               ) {
+                // The message alone ("Muxer error") hides the cause; the code and chain go to logcat.
+                Log.e("ClipJoiner", "Export failed: ${exportException.errorCodeName}", exportException)
                 promise.reject("ERR_JOIN_EXPORT", exportException.message ?: "Export failed", exportException)
               }
             })
