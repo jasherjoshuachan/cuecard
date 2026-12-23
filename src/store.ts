@@ -19,6 +19,8 @@ export type Settings = {
   guide: GuideId;
   faceBand: boolean;
   mirrorText: boolean;
+  /** Seconds of 3-2-1 before recording starts; 0 is off. */
+  countdown: 0 | 3;
 };
 export type { Script } from './library';
 export type Scripts = Library<Settings>;
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   guide: 'all-portrait',
   faceBand: true,
   mirrorText: false,
+  countdown: 0,
 };
 
 const root = new Directory(Paths.document, 'cuecard');
