@@ -24,6 +24,7 @@ import {
   useMicrophonePermission,
   useVideoOutput,
 } from 'react-native-vision-camera';
+import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
 import { Guides } from './src/components/Guides';
@@ -158,7 +159,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   const update = useCallback((patch: Partial<Project>) => setProject((p) => ({ ...p, ...patch })), []);
 
+  const starting = useRef(false);
   const startRecording = async () => {
+    // A double tap or a bouncy remote must not start two recorders.
+    if (starting.current || recording) return;
+    starting.current = true;
     try {
       const rec = await videoOutput.createRecorder({});
       recorder.current = rec;
@@ -183,6 +188,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       setRecording(true);
     } catch (e) {
       Alert.alert('Could not start recording', (e as Error).message);
+    } finally {
+      starting.current = false;
     }
   };
 
@@ -300,6 +307,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         device.maxZoom >= neutralZoom * 2 ? { label: '2', z: neutralZoom * 2 } : null,
       ].filter((c): c is { label: string; z: number } => c !== null)
     : [];
+
+  // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
+  useCaptureButtons(
+    appActive && !editor && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    () => (recording ? stopRecording() : startRecording()),
+  );
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
