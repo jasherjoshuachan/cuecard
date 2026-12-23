@@ -119,7 +119,16 @@ const styles = StyleSheet.create({
   },
   dot: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.record },
   stop: { width: 28, height: 28, borderRadius: 6, backgroundColor: colors.record },
-  dots: { flexDirection: 'row', gap: 2, justifyContent: 'center', flexWrap: 'wrap' },
+  // On a translucent pill so the dots read over a bright picture (landscape puts them over the frame).
+  dots: {
+    flexDirection: 'row',
+    gap: 2,
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(1),
+  },
   dotHit: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   dotSmall: { width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: colors.textMuted },
   dotCurrent: { transform: [{ scale: 1.5 }], borderColor: colors.text },

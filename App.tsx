@@ -56,7 +56,7 @@ import {
   type Script,
   type Scripts,
 } from './src/store';
-import { colors, radius, scriptSize, space, type } from './src/theme';
+import { colors, radius, scriptSize, space, touch, type } from './src/theme';
 
 export default function App() {
   return (
@@ -511,6 +511,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           frame={frame}
           insets={insetsFor(settings.guide, landscape)}
           band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape) : null}
+          labelFloor={H - safe.bottom}
         />
       )}
 
@@ -527,6 +528,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}
         onLayout={(e) => setClearTop(e.nativeEvent.layout.height)}
       >
+        {/* A soft dark fade behind the status bar and header, so they read over a bright picture. */}
+        <View pointerEvents="none" style={[styles.headerFade, { height: safe.top + space(0.5) + touch + space(2) }]} />
         <View style={styles.headerRow}>
           <IconButton label="Scripts" glyph="☰" disabled={locked} onPress={() => setList(true)} />
           <View style={styles.sceneNav}>
@@ -723,6 +726,13 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0, gap: space(1) },
+  headerFade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.6), rgba(0,0,0,0))',
+  },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(1) },
   sceneNav: { flexDirection: 'row', alignItems: 'center' },
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
