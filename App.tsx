@@ -364,7 +364,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
   useCaptureButtons(
-    appActive && !editor && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    appActive && !editor && !list && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
     () => (recording ? stopRecording() : startRecording()),
   );
 
