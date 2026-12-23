@@ -30,11 +30,22 @@ export function Pill({ label, active, onPress, a11y }: { label: string; active?:
   );
 }
 
-export function RecordButton({ recording, onPress, disabled }: { recording: boolean; onPress: () => void; disabled?: boolean }) {
+export function RecordButton({
+  recording,
+  counting,
+  onPress,
+  disabled,
+}: {
+  recording: boolean;
+  /** A countdown is running: a press cancels it. */
+  counting?: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+      accessibilityLabel={recording ? 'Stop recording' : counting ? 'Cancel countdown' : 'Start recording'}
       disabled={disabled}
       onPress={onPress}
       style={[styles.ring, disabled && { opacity: 0.4 }]}

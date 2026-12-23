@@ -1,3 +1,4 @@
+import { Paths } from 'expo-file-system';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +14,7 @@ import {
   StyleSheet,
   Text,
   useWindowDimensions,
+  Vibration,
   View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +41,7 @@ import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, newId, removeScript } from './src/library';
 import { insetsFor } from './src/safeZones';
+import { lowStorageWarning } from './src/storage';
 import {
   clipUri,
   deleteClip,
@@ -139,7 +142,17 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const [list, setList] = useState(false);
   // 'edit' edits the open script, 'new' pastes a new one.
   const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecordingState] = useState(false);
+  // The same, readable from callbacks that captured an older render (alert buttons, the countdown).
+  const isRecording = useRef(false);
+  const setRecording = (v: boolean) => {
+    isRecording.current = v;
+    setRecordingState(v);
+  };
+  // Seconds left in the 3-2-1 before recording, or null when no countdown is running.
+  const [count, setCount] = useState<number | null>(null);
+  // True while the Scripts list slides away before the editor opens (iOS), so nothing can record meanwhile.
+  const [handoff, setHandoff] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -183,15 +196,24 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     [],
   );
 
+  // A double tap or a bouncy remote, or a press while a start is in flight (recording is not true
+  // yet), must not start a second recorder.
   const starting = useRef(false);
   // `recording` stays true until the file is finished, so a second press would call stop twice
   // (Android throws "Not currently recording!"). Cleared when the next recording starts.
   const stopping = useRef(false);
+  // The user pressed stop. A stop that lands right after the start leaves no footage and the camera
+  // reports an error (Android: ERROR_NO_VALID_DATA); that's not worth an alert.
+  const userStopped = useRef(false);
+  // A low-storage alert is showing: ignore more presses until it's answered.
+  const askingStorage = useRef(false);
   const startRecording = async () => {
-    // A double tap or a bouncy remote must not start two recorders.
-    if (starting.current || recording) return;
+    if (starting.current || isRecording.current) return;
     starting.current = true;
     try {
+      // Before the recorder exists, so the buzz is not in the take.
+      Vibration.vibrate(40);
+      userStopped.current = false;
       const rec = await videoOutput.createRecorder({});
       recorder.current = rec;
       const scene = current;
@@ -207,7 +229,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           if (hasFootage(path)) {
             setPending({ path, scene });
             Alert.alert('Recording stopped early', `${e.message}\n\nWhat was captured is kept. Keep it or retake.`);
-          } else {
+          } else if (!userStopped.current) {
             Alert.alert('Recording stopped', e.message);
           }
         },
@@ -221,11 +243,69 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     }
   };
 
+  /** The record button: checks storage, then counts down (if set) or starts. A press while counting cancels. */
+  const beginRecording = () => {
+    if (count !== null) return setCount(null);
+    if (starting.current || isRecording.current || askingStorage.current) return;
+    let free: number | undefined;
+    try {
+      free = Paths.availableDiskSpace;
+    } catch {
+      // Unknown free space: record without the warning rather than block.
+    }
+    const fps = settings.fps === 60 && maxFps >= 60 ? 60 : 30;
+    const warning = typeof free === 'number' ? lowStorageWarning(free, settings.resolution, fps) : null;
+    const go = () => (settings.countdown > 0 ? setCount(settings.countdown) : startRecording());
+    if (!warning) return go();
+    askingStorage.current = true;
+    const done = () => {
+      askingStorage.current = false;
+    };
+    Alert.alert(
+      'Low storage',
+      warning,
+      [
+        { text: 'Cancel', style: 'cancel', onPress: done },
+        {
+          text: 'Record anyway',
+          onPress: () => {
+            done();
+            go();
+          },
+        },
+      ],
+      // Android: tapping outside or Back closes the alert without a button.
+      { cancelable: true, onDismiss: done },
+    );
+  };
+
+  useEffect(() => {
+    if (count === null) return;
+    if (count === 0) {
+      setCount(null);
+      // Only start if the camera screen is still live and nothing else took over meanwhile.
+      if (!isRecording.current && appActive && !editor && !list && !handoff && !sheet && !pending && !watching && busy === null) {
+        startRecording();
+      }
+      return;
+    }
+    const t = setTimeout(() => setCount((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(t);
+    // startRecording is fresh on every render; only the count drives this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count]);
+  // Leaving the app stops a countdown.
+  useEffect(() => {
+    if (!appActive) setCount(null);
+  }, [appActive]);
+
   const stopRecording = async () => {
     if (stopping.current) return;
     stopping.current = true;
+    userStopped.current = true;
     try {
       await recorder.current?.stopRecording();
+      Vibration.vibrate(40);
     } catch (e) {
       stopping.current = false;
       Alert.alert('Could not stop recording', (e as Error).message);
@@ -371,13 +451,13 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
   useCaptureButtons(
-    appActive && !editor && !list && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
-    () => (recording ? stopRecording() : startRecording()),
+    appActive && !editor && !list && !handoff && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    () => (recording ? stopRecording() : beginRecording()),
   );
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
-  const locked = recording || pending !== null || watching !== null || busy !== null;
+  const locked = recording || count !== null || handoff || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
   const dotStates = scenes.map((s, i) =>
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
@@ -400,7 +480,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             if (canExpose) c?.setExposureBias(x).catch(() => {});
           }}
           style={StyleSheet.absoluteFill}
-          isActive={appActive && !editor && !list && !playUri}
+          isActive={appActive && !editor && !list && !handoff && !playUri}
           device={device}
           outputs={[videoOutput]}
           constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
@@ -434,6 +514,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         />
       )}
 
+      {count !== null && count > 0 && (
+        <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+          <Text style={styles.countdown} accessibilityLiveRegion="assertive" maxFontSizeMultiplier={1}>
+            {count}
+          </Text>
+        </View>
+      )}
+
       {/* Top: scene header and the cue card, right under the lens. */}
       <View
         style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}
@@ -458,7 +546,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           </View>
           <View style={styles.headerRight}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={exportAll} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={recording} onPress={() => setSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={recording || count !== null} onPress={() => setSheet(true)} />
           </View>
         </View>
         {playUri ? null : hasScenes ? (
@@ -547,22 +635,23 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             </View>
             <RecordButton
               recording={recording}
-              disabled={!hasScenes || !device || busy !== null}
-              onPress={recording ? stopRecording : startRecording}
+              counting={count !== null}
+              disabled={!hasScenes || !device || busy !== null || handoff}
+              onPress={recording ? stopRecording : beginRecording}
             />
             <View style={[styles.side, { justifyContent: 'flex-end' }]}>
               {currentClip && !recording && (
                 <IconButton
                   label={`Watch the saved take of scene ${current + 1}`}
                   glyph="▶︎"
-                  disabled={busy !== null}
+                  disabled={busy !== null || count !== null}
                   onPress={() => setWatching(currentClip)}
                 />
               )}
               <IconButton
                 label={position === 'front' ? 'Use back camera' : 'Use front camera'}
                 glyph="⟲"
-                disabled={recording}
+                disabled={recording || count !== null}
                 onPress={() => setPosition(position === 'front' ? 'back' : 'front')}
               />
             </View>
@@ -602,11 +691,19 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         onEdit={(id) => {
           openScript(id);
           setList(false);
-          afterListCloses(() => setEditor('edit'));
+          setHandoff(true);
+          afterListCloses(() => {
+            setEditor('edit');
+            setHandoff(false);
+          });
         }}
         onNew={() => {
           setList(false);
-          afterListCloses(() => setEditor('new'));
+          setHandoff(true);
+          afterListCloses(() => {
+            setEditor('new');
+            setHandoff(false);
+          });
         }}
         onDelete={deleteScript}
       />
@@ -666,4 +763,12 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   emptyText: { ...type.label, color: colors.textSecondary, textAlign: 'center' },
   busy: { backgroundColor: 'rgba(0,0,0,0.6)', gap: space(1) },
+  countdown: {
+    fontSize: 120,
+    fontWeight: '700',
+    color: colors.text,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 12,
+    fontVariant: ['tabular-nums'],
+  },
 });
