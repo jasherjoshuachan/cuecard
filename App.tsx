@@ -142,7 +142,13 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const [list, setList] = useState(false);
   // 'edit' edits the open script, 'new' pastes a new one.
   const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecordingState] = useState(false);
+  // The same, readable from callbacks that captured an older render (alert buttons, the countdown).
+  const isRecording = useRef(false);
+  const setRecording = (v: boolean) => {
+    isRecording.current = v;
+    setRecordingState(v);
+  };
   // Seconds left in the 3-2-1 before recording, or null when no countdown is running.
   const [count, setCount] = useState<number | null>(null);
   // True while the Scripts list slides away before the editor opens (iOS), so nothing can record meanwhile.
@@ -199,8 +205,10 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   // The user pressed stop. A stop that lands right after the start leaves no footage and the camera
   // reports an error (Android: ERROR_NO_VALID_DATA); that's not worth an alert.
   const userStopped = useRef(false);
+  // A low-storage alert is showing: ignore more presses until it's answered.
+  const askingStorage = useRef(false);
   const startRecording = async () => {
-    if (starting.current || recording) return;
+    if (starting.current || isRecording.current) return;
     starting.current = true;
     try {
       // Before the recorder exists, so the buzz is not in the take.
@@ -238,7 +246,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   /** The record button: checks storage, then counts down (if set) or starts. A press while counting cancels. */
   const beginRecording = () => {
     if (count !== null) return setCount(null);
-    if (starting.current || recording) return;
+    if (starting.current || isRecording.current || askingStorage.current) return;
     let free: number | undefined;
     try {
       free = Paths.availableDiskSpace;
@@ -249,10 +257,26 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     const warning = typeof free === 'number' ? lowStorageWarning(free, settings.resolution, fps) : null;
     const go = () => (settings.countdown > 0 ? setCount(settings.countdown) : startRecording());
     if (!warning) return go();
-    Alert.alert('Low storage', warning, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Record anyway', onPress: go },
-    ]);
+    askingStorage.current = true;
+    const done = () => {
+      askingStorage.current = false;
+    };
+    Alert.alert(
+      'Low storage',
+      warning,
+      [
+        { text: 'Cancel', style: 'cancel', onPress: done },
+        {
+          text: 'Record anyway',
+          onPress: () => {
+            done();
+            go();
+          },
+        },
+      ],
+      // Android: tapping outside or Back closes the alert without a button.
+      { cancelable: true, onDismiss: done },
+    );
   };
 
   useEffect(() => {
@@ -260,7 +284,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     if (count === 0) {
       setCount(null);
       // Only start if the camera screen is still live and nothing else took over meanwhile.
-      if (!recording && appActive && !editor && !list && !handoff && !sheet && !pending && !watching && busy === null) {
+      if (!isRecording.current && appActive && !editor && !list && !handoff && !sheet && !pending && !watching && busy === null) {
         startRecording();
       }
       return;
