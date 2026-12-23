@@ -29,11 +29,20 @@ rm -rf "$out/CuecardUITests.xcodeproj"
 mkdir -p "$out"
 "$ruby_bin" e2e-ios/gen.rb "$out"
 
+run_tests() {
+  xcodebuild test -project "$out/CuecardUITests.xcodeproj" -scheme CuecardUITests \
+    -destination "id=$udid" -derivedDataPath "$out/dd" DEVELOPMENT_TEAM="$team" \
+    -allowProvisioningUpdates -allowProvisioningDeviceRegistration "$@" > "$out/test.log" 2>&1
+}
 set +e
-xcodebuild test -project "$out/CuecardUITests.xcodeproj" -scheme CuecardUITests \
-  -destination "id=$udid" -derivedDataPath "$out/dd" DEVELOPMENT_TEAM="$team" \
-  -allowProvisioningUpdates -allowProvisioningDeviceRegistration "$@" > "$out/test.log" 2>&1
+run_tests "$@"
 status=$?
+# A phone that has been idle often misses the first automation handshake; the next try works.
+if [ $status -ne 0 ] && grep -q "Timed out while enabling automation mode" "$out/test.log"; then
+  echo "e2e-ios: automation mode timed out (phone idle?); trying once more"
+  run_tests "$@"
+  status=$?
+fi
 set -e
 grep -E "^Test Case .*(passed|failed)|error: |Testing failed|Executed [0-9]+ tests?" "$out/test.log" | grep -v "^ " || true
 if [ $status -eq 0 ]; then echo "e2e-ios: PASS"; else echo "e2e-ios: FAIL (full log: $out/test.log)"; fi

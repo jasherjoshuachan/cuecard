@@ -24,6 +24,8 @@ CUECARD_TEAM=<your Apple team ID> scripts/e2e-ios.sh <device-udid>
 
 ## Notes
 
+- "Timed out while enabling automation mode": the script retries once. If it fails again, look at the
+  phone: iOS may want the passcode before it allows UI automation again, often after the phone sat idle.
 - Your takes are safe. Each test launches the app with `-cuecardUITest 1`, which points it at its own data
   folder (`cuecard-uitest`) and empties that folder at launch.
 - The phone must be ready: camera, microphone and Photos access already allowed for Cuecard, and enough
