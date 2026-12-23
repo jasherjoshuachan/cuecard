@@ -14,3 +14,11 @@ export function sceneHeaderLabel(current: number, total: number, recorded: numbe
 export function recordedCount(scenes: readonly { clip?: string }[]): number {
   return scenes.filter((s) => s.clip).length;
 }
+
+/**
+ * What a screen reader says for a scene dot. "Recorded" follows the kept clip, not the dot's colour:
+ * a kept scene's dot shows "pending" while a retake is under review, but its clip is still there.
+ */
+export function dotLabel(index: number, kept: boolean): string {
+  return `Go to scene ${index + 1}${kept ? ', recorded' : ''}`;
+}

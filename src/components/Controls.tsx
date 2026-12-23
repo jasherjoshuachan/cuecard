@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { dotLabel } from '../a11y';
 import { dotRows } from '../dotRows';
 import { colors, radius, space, touch, type } from '../theme';
 
@@ -60,11 +61,14 @@ export function RecordButton({
 /** One dot per scene; tap a dot to jump to that scene. */
 export function SceneDots({
   states,
+  kept,
   current,
   onPick,
   disabled,
 }: {
   states: ('empty' | 'recorded' | 'pending')[];
+  /** Which scenes have a kept clip, for the labels. */
+  kept: boolean[];
   current: number;
   onPick: (i: number) => void;
   disabled?: boolean;
@@ -94,7 +98,7 @@ export function SceneDots({
                   hitSlop={6}
                   style={styles.dotHit}
                   accessibilityRole="button"
-                  accessibilityLabel={`Go to scene ${i + 1}${s === 'recorded' ? ', recorded' : ''}`}
+                  accessibilityLabel={dotLabel(i, kept[i])}
                 >
                   <View
                     style={[
