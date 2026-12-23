@@ -3,11 +3,14 @@ import type { Rect } from '../frame';
 import type { Insets } from '../safeZones';
 import { colors, type } from '../theme';
 
-/** band: face band in screen points (see src/faceBand.ts), or null when switched off. */
-type Props = { frame: Rect; insets: Insets | null; band: { top: number; bottom: number } | null };
+/**
+ * band: face band in screen points (see src/faceBand.ts), or null when switched off.
+ * labelFloor: screen y the band's label must stay above (the top of the home bar or gesture bar).
+ */
+type Props = { frame: Rect; insets: Insets | null; band: { top: number; bottom: number } | null; labelFloor: number };
 
 /** Safe-zone lines and the face band, drawn exactly over the recorded frame. Never recorded. */
-export function Guides({ frame, insets, band }: Props) {
+export function Guides({ frame, insets, band, labelFloor }: Props) {
   return (
     <View pointerEvents="none" style={[styles.abs, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}>
       {insets && (
@@ -42,7 +45,10 @@ export function Guides({ frame, insets, band }: Props) {
       )}
       {band && (
         <View style={[styles.band, { top: band.top - frame.y, height: band.bottom - band.top }]}>
-          <Text style={styles.bandLabel}>Keep your face in the band</Text>
+          {/* In landscape the band can reach the screen's bottom edge: lift the label clear of the system bar. */}
+          <Text style={[styles.bandLabel, { marginBottom: 4 + Math.max(0, band.bottom - labelFloor) }]}>
+            Keep your face in the band
+          </Text>
         </View>
       )}
     </View>
@@ -64,5 +70,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
-  bandLabel: { ...type.label, color: 'rgba(255,255,255,0.55)', marginBottom: 4 },
+  bandLabel: { ...type.label, color: 'rgba(255,255,255,0.55)' },
 });

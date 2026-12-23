@@ -31,24 +31,24 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close settings" />
-      {/* Keep clear of the notch and home bar, which sit at the sides in landscape. */}
-      <View
-        style={[
-          styles.sheet,
-          {
-            paddingLeft: space(2) + safe.left,
-            paddingRight: space(2) + safe.right,
-            paddingBottom: space(2) + safe.bottom,
-          },
-        ]}
-      >
-        <View style={styles.head}>
+      {/* Keep clear of the notch and home bar, which sit at the sides in landscape. The side padding is
+          inside the scroll view, so its scroll bar runs in the margin, not over the pills on the right. */}
+      <View style={[styles.sheet, landscape && styles.sheetLandscape, { paddingBottom: space(2) + safe.bottom }]}>
+        <View style={[styles.head, { paddingLeft: space(2) + safe.left, paddingRight: space(2) + safe.right }]}>
           <Text style={styles.title}>Settings</Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={12}>
             <Text style={styles.done}>Done</Text>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ gap: space(2), paddingBottom: space(3) }}>
+        <ScrollView
+          persistentScrollbar
+          contentContainerStyle={{
+            gap: space(2),
+            paddingBottom: space(3),
+            paddingLeft: space(2) + safe.left,
+            paddingRight: space(2) + safe.right,
+          }}
+        >
           <Row label="Resolution">
             {(['1080p', '4K'] as const).map((r) => (
               <Pill key={r} label={r} active={settings.resolution === r} onPress={() => set({ resolution: r })} />
@@ -119,9 +119,11 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.card,
     borderColor: colors.border,
     borderWidth: 1,
-    padding: space(2),
+    paddingTop: space(2),
     maxHeight: '75%',
   },
+  // A landscape phone is short: give the rows more of the height so less is hidden below.
+  sheetLandscape: { maxHeight: '90%' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space(2) },
   title: { color: colors.text, fontSize: 17, fontWeight: '600' },
   done: { color: colors.warning, fontSize: 17, fontWeight: '600' },
