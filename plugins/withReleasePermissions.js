@@ -5,7 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-const REMOVED = ['android.permission.INTERNET', 'android.permission.SYSTEM_ALERT_WINDOW'];
+const REMOVED = [
+  'android.permission.INTERNET',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.ACCESS_NETWORK_STATE',
+];
 
 function releaseManifest(permissions = REMOVED) {
   const lines = permissions.map(
