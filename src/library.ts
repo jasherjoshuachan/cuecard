@@ -27,6 +27,21 @@ export function titleFor(s: Pick<Script, 'title' | 'scenes'>): string {
   return words.length > 6 ? `${words.slice(0, 6).join(' ')}…` : first;
 }
 
+/** A copy of a script's words and text size, without its takes, placed right after it as the newest. */
+export function duplicateScript<S>(lib: Library<S>, id: string, copyId: string, now: number): Library<S> {
+  const src = lib.scripts.find((s) => s.id === id);
+  if (!src) return lib;
+  const copy: Script = {
+    id: copyId,
+    title: `${titleFor(src)} (copy)`,
+    scenes: src.scenes.map((s) => ({ text: s.text, takes: 0 })),
+    current: 0,
+    textSize: src.textSize,
+    updated: now,
+  };
+  return { ...lib, scripts: [...lib.scripts, copy] };
+}
+
 export function activeScript<S>(lib: Library<S>): Script | undefined {
   return lib.scripts.find((s) => s.id === lib.active);
 }

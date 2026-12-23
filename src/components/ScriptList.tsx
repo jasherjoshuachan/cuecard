@@ -2,6 +2,7 @@ import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { byRecent, type Script, titleFor } from '../library';
 import { colors, radius, space, touch, type } from '../theme';
+import { formatDuration, keptSeconds, scriptReadingSeconds } from '../timing';
 
 type Props = {
   visible: boolean;
@@ -12,10 +13,11 @@ type Props = {
   onEdit: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  onDuplicate: (id: string) => void;
 };
 
 /** Every saved script, newest first. Tap one to switch to it. */
-export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, onNew, onDelete }: Props) {
+export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, onNew, onDelete, onDuplicate }: Props) {
   const insets = useSafeAreaInsets();
   const confirmDelete = (s: Script) => {
     const recorded = s.scenes.filter((sc) => sc.clip).length;
@@ -59,6 +61,8 @@ export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, 
           ListEmptyComponent={<Text style={styles.empty}>No scripts yet. Tap New to paste one.</Text>}
           renderItem={({ item: s }) => {
             const recorded = s.scenes.filter((sc) => sc.clip).length;
+            const read = formatDuration(scriptReadingSeconds(s.scenes));
+            const kept = keptSeconds(s.scenes);
             const isActive = s.id === active;
             return (
               <View style={[styles.row, isActive && styles.rowActive]}>
@@ -72,12 +76,21 @@ export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, 
                     {titleFor(s)}
                   </Text>
                   <Text style={styles.meta}>
-                    {s.scenes.length} {s.scenes.length === 1 ? 'scene' : 'scenes'} · {recorded} recorded
+                    {s.scenes.length} {s.scenes.length === 1 ? 'scene' : 'scenes'} · ~{read} · {recorded} recorded
+                    {kept > 0 ? ` (${formatDuration(kept)})` : ''}
                     {isActive ? ' · open' : ''}
                   </Text>
                 </Pressable>
                 <Pressable style={styles.rowBtn} onPress={() => onEdit(s.id)} accessibilityRole="button" accessibilityLabel={`Edit ${titleFor(s)}`}>
                   <Text style={styles.rowBtnText}>Edit</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.rowBtn}
+                  onPress={() => onDuplicate(s.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy ${titleFor(s)}`}
+                >
+                  <Text style={styles.rowBtnText}>Copy</Text>
                 </Pressable>
                 <Pressable style={styles.rowBtn} onPress={() => confirmDelete(s)} accessibilityRole="button" accessibilityLabel={`Delete ${titleFor(s)}`}>
                   <Text style={[styles.rowBtnText, { color: colors.record }]}>Delete</Text>

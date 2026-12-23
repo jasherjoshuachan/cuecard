@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeScript, byRecent, fromLegacy, normalize, removeScript, type Script, titleFor } from '../src/library.ts';
+import { activeScript, byRecent, duplicateScript, fromLegacy, normalize, removeScript, type Script, titleFor } from '../src/library.ts';
 
 const script = (id: string, updated: number, extra: Partial<Script> = {}): Script => ({
   id,
@@ -82,4 +82,44 @@ test('normalize fixes a missing active id and out-of-range scene positions', () 
 
 test('list is newest first', () => {
   assert.deepEqual(byRecent([script('a', 1), script('b', 3), script('c', 2)]).map((s) => s.id), ['b', 'c', 'a']);
+});
+
+test('duplicateScript copies the words and text size, not the takes, and makes it newest', () => {
+  const src = script('a', 1, {
+    title: 'Intro',
+    textSize: 28,
+    current: 1,
+    scenes: [
+      { text: 'One', takes: 2, clip: 'x.mp4', duration: 4 },
+      { text: 'Two', takes: 0 },
+    ],
+  });
+  const lib = { active: 'a', scripts: [src], settings: {} };
+  const next = duplicateScript(lib, 'a', 'b', 50);
+  assert.equal(next.active, 'a');
+  assert.equal(next.scripts.length, 2);
+  const copy = next.scripts[1];
+  assert.deepEqual(copy, {
+    id: 'b',
+    title: 'Intro (copy)',
+    scenes: [
+      { text: 'One', takes: 0 },
+      { text: 'Two', takes: 0 },
+    ],
+    current: 0,
+    textSize: 28,
+    updated: 50,
+  });
+  assert.equal(byRecent(next.scripts)[0].id, 'b');
+  assert.equal(next.scripts[0], src);
+});
+
+test('duplicateScript names an untitled copy after its first words', () => {
+  const lib = { active: 'a', scripts: [script('a', 1)], settings: {} };
+  assert.equal(duplicateScript(lib, 'a', 'b', 2).scripts[1].title, 'Hello there (copy)');
+});
+
+test('duplicateScript with an unknown id changes nothing', () => {
+  const lib = { active: 'a', scripts: [script('a', 1)], settings: {} };
+  assert.equal(duplicateScript(lib, 'zz', 'b', 2), lib);
 });
