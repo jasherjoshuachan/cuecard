@@ -20,7 +20,7 @@ gem_home="$(sed -n 's/^GEM_HOME="\([^"]*\)".*/\1/p' "$pod_bin")"
 ruby_bin=ruby
 if [ -n "$gem_home" ]; then
   export GEM_HOME="$gem_home"
-  shebang="$(head -1 "$gem_home/bin/pod" 2>/dev/null | sed -n 's/^#!\([^ ]*ruby\)$/\1/p')"
+  shebang="$(head -1 "$gem_home/bin/pod" 2>/dev/null | sed -n 's/^#!\([^ ]*ruby\)$/\1/p' || true)"
   [ -x "${shebang:-}" ] && ruby_bin="$shebang"
 fi
 
@@ -37,7 +37,7 @@ run_tests() {
 set +e
 run_tests "$@"
 status=$?
-# A phone that has been idle often misses the first automation handshake; the next try works.
+# A phone that has been idle often misses the first automation handshake; a second try may work.
 if [ $status -ne 0 ] && grep -q "Timed out while enabling automation mode" "$out/test.log"; then
   echo "e2e-ios: automation mode timed out (phone idle?); trying once more"
   run_tests "$@"
