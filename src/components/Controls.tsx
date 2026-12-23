@@ -77,9 +77,8 @@ export function SceneDots({
   const rows = dotRows(states.length, room, DOT_SIZE, DOT_GAP);
   let first = 0;
   return (
-    <View
-      style={styles.dots}
-      accessibilityLabel={`${states.filter((s) => s === 'recorded').length} of ${states.length} scenes recorded`}>
+    // No label here: screen readers skip it, and the scene header says how many are recorded (src/a11y.ts).
+    <View style={styles.dots}>
       {rows.map((size) => {
         const start = first;
         first += size;
