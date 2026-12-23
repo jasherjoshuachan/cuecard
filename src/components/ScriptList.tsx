@@ -88,7 +88,7 @@ export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, 
                   style={styles.rowBtn}
                   onPress={() => onDuplicate(s.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Duplicate ${titleFor(s)}`}
+                  accessibilityLabel={`Copy ${titleFor(s)}`}
                 >
                   <Text style={styles.rowBtnText}>Copy</Text>
                 </Pressable>

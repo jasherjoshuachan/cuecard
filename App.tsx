@@ -26,6 +26,7 @@ import {
   useMicrophonePermission,
   useVideoOutput,
 } from 'react-native-vision-camera';
+import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
 import { Guides } from './src/components/Guides';
@@ -185,11 +186,20 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   // When the current recording started, for the take's length.
   const startedAt = useRef(0);
+  const starting = useRef(false);
+  // `recording` stays true until the file is finished, so a second press would call stop twice
+  // (Android throws "Not currently recording!"). Cleared when the next recording starts.
+  const stopping = useRef(false);
   const startRecording = async () => {
+    // A double tap or a bouncy remote must not start two recorders.
+    if (starting.current || recording) return;
+    starting.current = true;
     try {
       const rec = await videoOutput.createRecorder({});
       recorder.current = rec;
       const scene = current;
+      // Set before the await too, in case the recorder reports an error before it returns.
+      startedAt.current = Date.now();
       await rec.startRecording(
         (path) => {
           setRecording(false);
@@ -208,16 +218,22 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         },
       );
       startedAt.current = Date.now();
+      stopping.current = false;
       setRecording(true);
     } catch (e) {
       Alert.alert('Could not start recording', (e as Error).message);
+    } finally {
+      starting.current = false;
     }
   };
 
   const stopRecording = async () => {
+    if (stopping.current) return;
+    stopping.current = true;
     try {
       await recorder.current?.stopRecording();
     } catch (e) {
+      stopping.current = false;
       Alert.alert('Could not stop recording', (e as Error).message);
     }
   };
@@ -358,6 +374,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         device.maxZoom >= neutralZoom * 2 ? { label: '2', z: neutralZoom * 2 } : null,
       ].filter((c): c is { label: string; z: number } => c !== null)
     : [];
+
+  // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
+  useCaptureButtons(
+    appActive && !editor && !list && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    () => (recording ? stopRecording() : startRecording()),
+  );
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
