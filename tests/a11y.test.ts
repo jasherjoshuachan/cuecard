@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sceneHeaderLabel } from '../src/a11y.ts';
+import { recordedCount, sceneHeaderLabel } from '../src/a11y.ts';
 
 test('header label carries the scene and how many are recorded', () => {
   assert.equal(sceneHeaderLabel(9, 25, 3), 'Scene 10 of 25, 3 of 25 recorded');
@@ -10,4 +10,14 @@ test('header label carries the scene and how many are recorded', () => {
 
 test('no script', () => {
   assert.equal(sceneHeaderLabel(0, 0, 0), 'No script');
+});
+
+test('recorded count is the kept clips, whatever is under review', () => {
+  const kept = { text: 'a', clip: 'scene-1-take-1.mov', takes: 1 };
+  const empty = { text: 'b', takes: 0 };
+  assert.equal(recordedCount([]), 0);
+  assert.equal(recordedCount([empty, empty]), 0);
+  // Reviewing a retake of a kept scene: its kept clip still counts.
+  assert.equal(recordedCount([kept, empty]), 1);
+  assert.equal(recordedCount([kept, kept]), 2);
 });

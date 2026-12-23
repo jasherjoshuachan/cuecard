@@ -6,3 +6,11 @@ export function sceneHeaderLabel(current: number, total: number, recorded: numbe
   if (total <= 0) return 'No script';
   return `Scene ${current + 1} of ${total}, ${recorded} of ${total} recorded`;
 }
+
+/**
+ * Scenes with a kept clip. Counted from the scenes, not the dots: while a retake of a kept scene is
+ * under review its dot shows "pending", but its kept clip is still there until the new take replaces it.
+ */
+export function recordedCount(scenes: readonly { clip?: string }[]): number {
+  return scenes.filter((s) => s.clip).length;
+}
