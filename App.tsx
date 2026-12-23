@@ -327,7 +327,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           exposure={exposureRange ? exposure : undefined}
           orientationSource="interface"
           resizeMode="contain"
-          onError={(e) => Alert.alert('Camera error', e.message)}
+          onError={(e) => {
+            // Android (CameraX) cancels a zoom or brightness change made while the camera is paused or
+            // still opening, and reports it as an error. Harmless: the next change applies normally.
+            if (/camera is not active/i.test(e.message)) return console.warn('Cuecard:', e.message);
+            Alert.alert('Camera error', e.message);
+          }}
         />
       ) : (
         <View style={[styles.fill, styles.center]}>
