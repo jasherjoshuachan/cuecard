@@ -26,6 +26,7 @@ npx expo-doctor              # dependency and config checks
 - `App.tsx`: the one screen (permissions, camera, record and review flow, export).
 - `src/`: pure logic (`script.ts` splitter, `safeZones.ts`, `frame.ts`, `store.ts`) and `components/`.
 - `modules/clip-joiner/`: local native module that joins clips. iOS logic is in `ios/ClipJoin.swift` (no Expo import) so `mac-test/run.sh` can run it on macOS against generated clips; Android uses Media3 Transformer.
+- `modules/capture-buttons/`: volume buttons and Bluetooth remotes as a shutter. iOS uses AVCaptureEventInteraction (17.2+, only fires while a capture session runs); Android wraps the activity window's key callback, so no generated file changes.
 - `tests/`: Node's built-in test runner on the pure logic (`node --test tests/`).
 
 ## Rules
