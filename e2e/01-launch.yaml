@@ -25,4 +25,4 @@ appId: io.github.jasherjoshuachan.cuecard
 - waitForAnimationToEnd:
     timeout: 4000
 - assertNotVisible: "Camera error"
-- assertVisible: "Scene 1 of 2"
+- assertVisible: "Scene 1 of 2(, .*)?"

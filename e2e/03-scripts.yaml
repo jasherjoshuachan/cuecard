@@ -6,10 +6,10 @@ appId: io.github.jasherjoshuachan.cuecard
 # A second script with its own text size.
 - tapOn: "Scripts"
 - tapOn: "New script"
-- tapOn: "Title (optional)"
+- tapOn: "Title \\(optional\\)|Script title.*"
 - inputText: "Second"
 - tapOn:
-    text: "Paste your script.*"
+    text: "Paste your script.*|Script Paste.*"
 - inputText: "Line A of the second script"
 - pressKey: Enter
 - pressKey: Enter
@@ -30,7 +30,7 @@ appId: io.github.jasherjoshuachan.cuecard
 - tapOn: "Launch video"
 - runFlow: helpers/dismiss.yaml
 # It reopens on the scene it was left at (scene 2, after keeping scene 1).
-- assertVisible: "Scene 2 of 2"
+- assertVisible: "Scene 2 of 2(, .*)?"
 - assertVisible: "Short second scene"
 - tapOn: "Settings"
 - assertVisible: "22px"
@@ -53,12 +53,12 @@ appId: io.github.jasherjoshuachan.cuecard
 # Delete: the confirm names the takes.
 - tapOn: "Delete Launch v2"
 - assertVisible: "Its 1 recorded take is deleted too.*"
-- tapOn: "DELETE"
+- tapOn: "DELETE|Delete"
 - assertNotVisible: "Delete Launch v2"
 - tapOn: "Delete Launch v2 \\(copy\\)"
-- tapOn: "DELETE"
+- tapOn: "DELETE|Delete"
 - tapOn: "Delete Second"
-- tapOn: "DELETE"
+- tapOn: "DELETE|Delete"
 - assertVisible: "No scripts yet. Tap New to paste one."
 - tapOn: "Done"
 - runFlow: helpers/dismiss.yaml

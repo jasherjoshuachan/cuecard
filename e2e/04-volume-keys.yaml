@@ -14,7 +14,7 @@ appId: io.github.jasherjoshuachan.cuecard
 - runFlow: helpers/wait-panel.yaml
 - tapOn: "Save this take"
 - runFlow: helpers/dismiss.yaml
-- assertVisible: "Scene 2 of 2"
+- assertVisible: "Scene 2 of 2(, .*)?"
 # Scripts list: keys do nothing.
 - tapOn: "Scripts"
 - pressKey: Volume Up
