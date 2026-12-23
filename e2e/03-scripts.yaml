@@ -1,0 +1,65 @@
+# Saved scripts: new, text size per script, edit keeps takes, copy, delete, empty state.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- runFlow: helpers/keep-take.yaml
+# A second script with its own text size.
+- tapOn: "Scripts"
+- tapOn: "New script"
+- tapOn: "Title (optional)"
+- inputText: "Second"
+- tapOn:
+    text: "Paste your script.*"
+- inputText: "Line A of the second script"
+- pressKey: Enter
+- pressKey: Enter
+- inputText: "Line B"
+- assertVisible: "2 scenes.*"
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Line A of the second script"
+- tapOn: "Settings"
+- assertVisible: "22px"
+- tapOn: "Larger text"
+- tapOn: "Larger text"
+- assertVisible: "26px"
+- tapOn: "Done"
+# The first script keeps its take and its own text size.
+- tapOn: "Scripts"
+- assertVisible: "2 scenes · .* · 1 recorded \\([0-9]+ s\\)"
+- tapOn: "Launch video"
+- runFlow: helpers/dismiss.yaml
+# It reopens on the scene it was left at (scene 2, after keeping scene 1).
+- assertVisible: "Scene 2 of 2"
+- assertVisible: "Short second scene"
+- tapOn: "Settings"
+- assertVisible: "22px"
+- tapOn: "Done"
+# Edit from the list: a rename keeps the take, with no warning.
+- tapOn: "Scripts"
+- tapOn: "Edit Launch video"
+- tapOn: "Launch video"
+- eraseText: 12
+- inputText: "Launch v2"
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Scripts"
+- assertVisible: "Launch v2"
+- assertVisible: "2 scenes · .* · 1 recorded \\([0-9]+ s\\) · open"
+# Copy: words and size, no takes.
+- tapOn: "Copy Launch v2"
+- assertVisible: "Launch v2 \\(copy\\)"
+- assertVisible: "2 scenes · ~8 s · 0 recorded"
+# Delete: the confirm names the takes.
+- tapOn: "Delete Launch v2"
+- assertVisible: "Its 1 recorded take is deleted too.*"
+- tapOn: "DELETE"
+- assertNotVisible: "Delete Launch v2"
+- tapOn: "Delete Launch v2 \\(copy\\)"
+- tapOn: "DELETE"
+- tapOn: "Delete Second"
+- tapOn: "DELETE"
+- assertVisible: "No scripts yet. Tap New to paste one."
+- tapOn: "Done"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Paste script"

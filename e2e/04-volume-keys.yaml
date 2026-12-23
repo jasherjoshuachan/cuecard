@@ -1,0 +1,48 @@
+# Volume keys start and stop recording, only on the camera screen.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- pressKey: Volume Up
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2500
+- pressKey: Volume Down
+- assertVisible: "Save this take"
+# Take review: keys do nothing.
+- pressKey: Volume Up
+- assertNotVisible: "Stop recording"
+- runFlow: helpers/wait-panel.yaml
+- tapOn: "Save this take"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 2 of 2"
+# Scripts list: keys do nothing.
+- tapOn: "Scripts"
+- pressKey: Volume Up
+- assertNotVisible: "Stop recording"
+- runFlow: helpers/wait-panel.yaml
+- repeat:
+    while:
+      visible: "New script"
+    times: 3
+    commands:
+      - back
+- runFlow: helpers/dismiss.yaml
+# Settings: keys do nothing.
+- tapOn: "Settings"
+- pressKey: Volume Up
+- assertNotVisible: "Stop recording"
+- runFlow: helpers/wait-panel.yaml
+- repeat:
+    while:
+      visible: "Done"
+    times: 3
+    commands:
+      - tapOn: "Done"
+- runFlow: helpers/dismiss.yaml
+# Camera screen again: they work, and either key stops.
+- pressKey: Volume Up
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2000
+- pressKey: Volume Up
+- assertVisible: "Save this take"

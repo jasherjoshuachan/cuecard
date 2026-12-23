@@ -1,0 +1,23 @@
+# Fresh install: no "Camera error" pop-up on launch, after Settings, or after a zoom change.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Camera error"
+- tapOn: "Settings"
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Camera error"
+- tapOn: "Zoom 2"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Zoom 1×"
+- assertNotVisible: "Camera error"
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: "Camera error"
+- assertVisible: "Scene 1 of 2"

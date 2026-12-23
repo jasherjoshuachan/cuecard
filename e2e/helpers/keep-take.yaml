@@ -1,0 +1,11 @@
+# Record about 2.5 s on the current scene and keep it.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: dismiss.yaml
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn: "Stop recording"
+- tapOn: "Save this take"
+- runFlow: dismiss.yaml

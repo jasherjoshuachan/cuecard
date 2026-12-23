@@ -1,0 +1,42 @@
+# Countdown: setting, cancel, full 3-2-1, Watch disabled while counting, volume keys.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- runFlow: helpers/keep-take.yaml
+- tapOn: "Previous scene"
+- tapOn: "Settings"
+- tapOn: "3 s"
+- tapOn: "Done"
+- runFlow: helpers/dismiss.yaml
+# A second press cancels.
+- tapOn: "Start recording"
+- tapOn: "Cancel countdown"
+- runFlow: helpers/wait-panel.yaml
+- assertNotVisible: "Stop recording"
+- assertVisible: "Start recording"
+# Watch take is disabled while counting; the countdown still ends in a recording.
+- tapOn: "Start recording"
+- tapOn: "Watch the saved take of scene 1"
+- assertNotVisible: "Stop watching"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 6000
+- waitForAnimationToEnd:
+    timeout: 1500
+- tapOn: "Stop recording"
+- tapOn: "Delete this take and record again"
+# Volume keys go through the countdown too.
+- pressKey: Volume Up
+- assertVisible: "Cancel countdown"
+- pressKey: Volume Up
+- assertVisible: "Start recording"
+- runFlow: helpers/wait-panel.yaml
+- assertNotVisible: "Stop recording"
+- pressKey: Volume Up
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 6000
+- waitForAnimationToEnd:
+    timeout: 1500
+- pressKey: Volume Down
+- assertVisible: "Save this take"

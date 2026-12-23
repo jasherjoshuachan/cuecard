@@ -1,0 +1,7 @@
+# Wait about 5 s for Android's volume panel to close: it swallows the next tap.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- extendedWaitUntil:
+    visible: "__never__"
+    timeout: 5000
+    optional: true
