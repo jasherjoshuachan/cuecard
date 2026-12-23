@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, touch, type } from '../theme';
 
 export function IconButton({ label, glyph, onPress, disabled }: { label: string; glyph: string; onPress: () => void; disabled?: boolean }) {
@@ -67,8 +68,16 @@ export function SceneDots({
   onPick: (i: number) => void;
   disabled?: boolean;
 }) {
+  // 16 px clear of each edge. When the dots need more than one row, split them evenly (13 is 7 + 6, not 12 + 1).
+  const { width } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const room = width - safe.left - safe.right - 2 * DOTS_MARGIN - 2 * DOTS_PAD;
+  const fit = Math.max(1, Math.floor(room / DOT_STEP));
+  const perRow = Math.ceil(states.length / Math.max(1, Math.ceil(states.length / fit)));
   return (
-    <View style={styles.dots} accessibilityLabel={`${states.filter((s) => s === 'recorded').length} of ${states.length} scenes recorded`}>
+    <View
+      style={[styles.dots, { maxWidth: perRow * DOT_STEP + 2 * DOTS_PAD }]}
+      accessibilityLabel={`${states.filter((s) => s === 'recorded').length} of ${states.length} scenes recorded`}>
       {states.map((s, i) => (
         <Pressable
           key={i}
@@ -92,6 +101,10 @@ export function SceneDots({
     </View>
   );
 }
+
+const DOT_STEP = 30; // dotHit width plus the gap
+const DOTS_PAD = space(1);
+const DOTS_MARGIN = space(2);
 
 const styles = StyleSheet.create({
   icon: { minWidth: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
@@ -126,8 +139,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexWrap: 'wrap',
     backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: space(1),
+    // One row is 28 tall, so this is still a full pill; two rows get rounded corners instead of a blob.
+    borderRadius: radius.card,
+    paddingHorizontal: DOTS_PAD,
+    marginHorizontal: DOTS_MARGIN,
   },
   dotHit: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   dotSmall: { width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: colors.textMuted },
