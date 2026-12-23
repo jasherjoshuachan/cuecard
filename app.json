@@ -51,7 +51,8 @@
             "imageWidth": 200
           }
         }
-      ]
+      ],
+      "./plugins/withReleasePermissions"
     ]
   }
 }
