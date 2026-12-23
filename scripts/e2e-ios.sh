@@ -13,14 +13,21 @@ if [ -z "$udid" ] || [ -z "$team" ]; then
 fi
 shift
 
-# CocoaPods ships the xcodeproj gem; its Homebrew wrapper names the gem folder.
+# CocoaPods ships the xcodeproj gem. Its Homebrew wrapper names the gem folder, and the pod script's
+# first line names the Ruby those gems were built for.
 pod_bin="$(command -v pod)" || { echo "e2e-ios: CocoaPods (pod) is needed" >&2; exit 2; }
 gem_home="$(sed -n 's/^GEM_HOME="\([^"]*\)".*/\1/p' "$pod_bin")"
+ruby_bin=ruby
+if [ -n "$gem_home" ]; then
+  export GEM_HOME="$gem_home"
+  shebang="$(head -1 "$gem_home/bin/pod" 2>/dev/null | sed -n 's/^#!\([^ ]*ruby\)$/\1/p')"
+  [ -x "${shebang:-}" ] && ruby_bin="$shebang"
+fi
 
 out=e2e-ios/build
 rm -rf "$out/CuecardUITests.xcodeproj"
 mkdir -p "$out"
-GEM_HOME="${gem_home:-${GEM_HOME:-}}" ruby e2e-ios/gen.rb "$out"
+"$ruby_bin" e2e-ios/gen.rb "$out"
 
 set +e
 xcodebuild test -project "$out/CuecardUITests.xcodeproj" -scheme CuecardUITests \

@@ -26,6 +26,10 @@ CUECARD_TEAM=<your Apple team ID> scripts/e2e-ios.sh <device-udid>
 
 - Your takes are safe. Each test launches the app with `-cuecardUITest 1`, which points it at its own data
   folder (`cuecard-uitest`) and empties that folder at launch.
+- The phone must be ready: camera, microphone and Photos access already allowed for Cuecard, and enough
+  free space that the app's low-storage warning doesn't appear (4K at 60 fps is the default). Either one
+  stops a test at its first recording; the failure prints what was on screen.
+- The last run's test clips stay in `cuecard-uitest` until the next run empties it.
 - `ExportTests` adds two short clips and one joined video to the phone's Photos each run. Delete them from
   Recents afterwards.
 - With a free Apple team the test runner is re-signed on every run, so the 7-day expiry doesn't matter.
