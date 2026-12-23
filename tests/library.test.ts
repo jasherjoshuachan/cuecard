@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { activeScript, byRecent, fromLegacy, normalize, removeScript, type Script, titleFor } from '../src/library.ts';
+
+const script = (id: string, updated: number, extra: Partial<Script> = {}): Script => ({
+  id,
+  title: '',
+  scenes: [{ text: 'Hello there', takes: 0 }],
+  current: 0,
+  textSize: 22,
+  updated,
+  ...extra,
+});
+
+test('legacy save becomes the first script, keeping takes and text size', () => {
+  const lib = fromLegacy(
+    { scenes: [{ text: 'One', clip: 'a.mp4', takes: 1 }], current: 0, settings: { fps: 60, scriptSize: 28 } },
+    22,
+    'x',
+    5,
+  );
+  assert.equal(lib.active, 'x');
+  assert.deepEqual(lib.settings, { fps: 60 });
+  assert.equal(lib.scripts[0].textSize, 28);
+  assert.equal(lib.scripts[0].scenes[0].clip, 'a.mp4');
+});
+
+test('empty legacy save gives an empty library', () => {
+  const lib = fromLegacy({ scenes: [], current: 0, settings: { fps: 30 } }, 22, 'x', 5);
+  assert.deepEqual(lib.scripts, []);
+  assert.equal(lib.active, '');
+  assert.equal(activeScript(lib), undefined);
+});
+
+test('legacy save without a text size uses the default', () => {
+  const lib = fromLegacy({ scenes: [{ text: 'One', takes: 0 }], current: 0, settings: {} }, 22, 'x', 5);
+  assert.equal(lib.scripts[0].textSize, 22);
+});
+
+test('title: typed title wins, else first six words, else Untitled', () => {
+  assert.equal(titleFor({ title: '  Launch reel ', scenes: [] }), 'Launch reel');
+  assert.equal(titleFor({ title: '', scenes: [{ text: 'Short one', takes: 0 }] }), 'Short one');
+  assert.equal(
+    titleFor({ title: '', scenes: [{ text: 'one two three\nfour five six seven', takes: 0 }] }),
+    'one two three four five six…',
+  );
+  assert.equal(titleFor({ title: '', scenes: [] }), 'Untitled script');
+});
+
+test('removing the active script switches to the newest one and returns its clips', () => {
+  const lib = {
+    active: 'b',
+    scripts: [
+      script('a', 1),
+      script('b', 3, { scenes: [{ text: 'x', clip: 'b1.mp4', takes: 1 }, { text: 'y', takes: 0 }] }),
+      script('c', 2),
+    ],
+    settings: {},
+  };
+  const { lib: next, dropped } = removeScript(lib, 'b');
+  assert.equal(next.active, 'c');
+  assert.deepEqual(next.scripts.map((s) => s.id), ['a', 'c']);
+  assert.deepEqual(dropped, ['b1.mp4']);
+});
+
+test('removing another script keeps the active one', () => {
+  const { lib } = removeScript({ active: 'a', scripts: [script('a', 1), script('b', 2)], settings: {} }, 'b');
+  assert.equal(lib.active, 'a');
+});
+
+test('removing the last script leaves an empty library', () => {
+  const { lib } = removeScript({ active: 'a', scripts: [script('a', 1)], settings: {} }, 'a');
+  assert.equal(lib.active, '');
+  assert.deepEqual(lib.scripts, []);
+});
+
+test('normalize fixes a missing active id and out-of-range scene positions', () => {
+  const lib = normalize({ active: 'gone', scripts: [script('a', 1, { current: 9 }), script('b', 4)], settings: {} });
+  assert.equal(lib.active, 'b');
+  assert.equal(lib.scripts[0].current, 0);
+});
+
+test('list is newest first', () => {
+  assert.deepEqual(byRecent([script('a', 1), script('b', 3), script('c', 2)]).map((s) => s.id), ['b', 'c', 'a']);
+});

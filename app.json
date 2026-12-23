@@ -38,7 +38,20 @@
           "isAccessMediaLocationEnabled": false
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "android": {
+            "backgroundColor": "#000000",
+            "image": "./assets/splash-icon-android.png",
+            "imageWidth": 200
+          }
+        }
+      ]
     ]
   }
 }

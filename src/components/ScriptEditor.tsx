@@ -7,18 +7,23 @@ import { colors, radius, space, type } from '../theme';
 type Props = {
   visible: boolean;
   initial: string;
+  initialTitle: string;
   hasRecordings: boolean;
   onCancel: () => void;
-  onSave: (scenes: string[]) => void;
+  onSave: (title: string, scenes: string[]) => void;
 };
 
 /** Paste a whole script; it splits on "Scene N" lines, or on blank lines when there are none. */
-export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave }: Props) {
+export function ScriptEditor({ visible, initial, initialTitle, hasRecordings, onCancel, onSave }: Props) {
   const [text, setText] = useState(initial);
+  const [title, setTitle] = useState(initialTitle);
   const insets = useSafeAreaInsets();
   useEffect(() => {
-    if (visible) setText(initial);
-  }, [visible, initial]);
+    if (visible) {
+      setText(initial);
+      setTitle(initialTitle);
+    }
+  }, [visible, initial, initialTitle]);
   const scenes = splitScript(text);
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel} supportedOrientations={['portrait', 'landscape']}>
@@ -39,7 +44,7 @@ export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave
             {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'}
           </Text>
           <Pressable
-            onPress={() => onSave(scenes)}
+            onPress={() => onSave(title.trim(), scenes)}
             disabled={scenes.length === 0}
             accessibilityRole="button"
             hitSlop={12}
@@ -48,6 +53,16 @@ export function ScriptEditor({ visible, initial, hasRecordings, onCancel, onSave
             <Text style={styles.save}>Use script</Text>
           </Pressable>
         </View>
+        <TextInput
+          style={styles.title}
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Title (optional)"
+          placeholderTextColor={colors.textMuted}
+          returnKeyType="done"
+          maxLength={60}
+          accessibilityLabel="Script title"
+        />
         <TextInput
           style={styles.input}
           value={text}
@@ -84,6 +99,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: space(2),
+  },
+  title: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '600',
+    backgroundColor: '#141414',
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: space(2),
+    paddingVertical: space(1.5),
   },
   hint: { ...type.label, color: colors.textSecondary },
 });
