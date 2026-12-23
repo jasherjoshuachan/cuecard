@@ -36,7 +36,7 @@ import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
-import { activeScript, newId, removeScript } from './src/library';
+import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { insetsFor } from './src/safeZones';
 import {
   clipUri,
@@ -53,6 +53,7 @@ import {
   type Scripts,
 } from './src/store';
 import { colors, radius, scriptSize, space, type } from './src/theme';
+import { formatDuration, readingSeconds } from './src/timing';
 
 export default function App() {
   return (
@@ -63,7 +64,7 @@ export default function App() {
   );
 }
 
-type Pending = { path: string; scene: number };
+type Pending = { path: string; scene: number; duration: number };
 
 function PermissionGate() {
   useKeepAwake();
@@ -182,6 +183,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     [],
   );
 
+  // When the current recording started, for the take's length.
+  const startedAt = useRef(0);
   const startRecording = async () => {
     try {
       const rec = await videoOutput.createRecorder({});
@@ -190,20 +193,21 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       await rec.startRecording(
         (path) => {
           setRecording(false);
-          setPending({ path, scene });
+          setPending({ path, scene, duration: (Date.now() - startedAt.current) / 1000 });
         },
         (e) => {
           setRecording(false);
           // A full disk or interruption arrives as an error: keep whatever was captured.
           const path = rec.filePath;
           if (hasFootage(path)) {
-            setPending({ path, scene });
+            setPending({ path, scene, duration: (Date.now() - startedAt.current) / 1000 });
             Alert.alert('Recording stopped early', `${e.message}\n\nWhat was captured is kept. Keep it or retake.`);
           } else {
             Alert.alert('Recording stopped', e.message);
           }
         },
       );
+      startedAt.current = Date.now();
       setRecording(true);
     } catch (e) {
       Alert.alert('Could not start recording', (e as Error).message);
@@ -231,7 +235,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       return;
     }
     deleteClip(s.clip); // only after the new take is safely in place
-    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1 } : sc));
+    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1, duration: pending.duration } : sc));
     setPending(null);
     update({ scenes: next, current: Math.min(pending.scene + 1, scenes.length - 1) });
     setSaved(
@@ -359,6 +363,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const anyRecorded = scenes.some((s) => s.clip);
   const locked = recording || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
+  const readSec = readingSeconds(scenes[current]?.text ?? '');
+  const takeSec = currentClip ? scenes[current]?.duration : undefined;
   const dotStates = scenes.map((s, i) =>
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
@@ -474,6 +480,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
               <View style={styles.timerDot} />
               <Text style={styles.timerText} maxFontSizeMultiplier={1.2}>
                 {mm}:{ss}
+                {readSec > 0 && <Text style={styles.timerGoal}> / ~{formatDuration(readSec)}</Text>}
               </Text>
             </View>
           )}
@@ -488,6 +495,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
                 {muted ? 'Muted · tap the video for sound' : 'Sound on · tap to mute'}
               </Text>
             </Pressable>
+          )}
+          {!saved && !playUri && !recording && readSec > 0 && (
+            <Text style={styles.info} maxFontSizeMultiplier={1.2}>
+              ~{formatDuration(readSec)} to read{takeSec ? ` · take ${formatDuration(takeSec)}` : ''}
+            </Text>
           )}
           {saved && !playUri && !recording && (
             <View style={styles.toast} accessibilityLiveRegion="polite">
@@ -589,6 +601,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           afterListCloses(() => setEditor('new'));
         }}
         onDelete={deleteScript}
+        onDuplicate={(id) => setLib((l) => duplicateScript(l, id, newId(), Date.now()))}
       />
       <ScriptEditor
         visible={editor !== null}
@@ -634,6 +647,8 @@ const styles = StyleSheet.create({
   soundText: { ...type.label, color: colors.text },
   timerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.record },
   timerText: { ...type.timer, color: colors.record },
+  timerGoal: { color: colors.textSecondary },
+  info: { ...type.label, color: colors.textSecondary },
   emptyCard: {
     alignSelf: 'center',
     backgroundColor: colors.surface,
