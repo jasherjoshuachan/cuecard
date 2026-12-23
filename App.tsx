@@ -610,9 +610,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             </Pressable>
           )}
           {!saved && !playUri && !recording && readSec > 0 && (
-            <Text style={styles.info} maxFontSizeMultiplier={1.2}>
-              ~{formatDuration(readSec)} to read{takeSec ? ` · take ${formatDuration(takeSec)}` : ''}
-            </Text>
+            <View style={styles.toast}>
+              <Text style={styles.info} maxFontSizeMultiplier={1.2}>
+                ~{formatDuration(readSec)} to read{takeSec ? ` · take ${formatDuration(takeSec)}` : ''}
+              </Text>
+            </View>
           )}
           {saved && !playUri && !recording && (
             <View style={styles.toast} accessibilityLiveRegion="polite">
