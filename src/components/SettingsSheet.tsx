@@ -15,10 +15,13 @@ type Props = {
   onExposure: (v: number) => void;
   maxFps: number;
   landscape: boolean;
+  /** Text size of the open script, or null when no script is open. */
+  textSize: number | null;
+  onTextSize: (size: number) => void;
 };
 
 /** Every camera and reading setting in one sheet, so the main screen stays clear. */
-export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, maxFps, landscape }: Props) {
+export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, maxFps, landscape, textSize, onTextSize }: Props) {
   const safe = useSafeAreaInsets();
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
   const step = (v: number) => {
@@ -75,11 +78,13 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
           <Row label="Face band">
             <Switch value={settings.faceBand} onValueChange={(v) => set({ faceBand: v })} accessibilityLabel="Face band" />
           </Row>
-          <Row label="Text size">
-            <IconButton label="Smaller text" glyph="−" onPress={() => set({ scriptSize: Math.max(scriptSize.min, settings.scriptSize - 2) })} />
-            <Text style={styles.value}>{settings.scriptSize}px</Text>
-            <IconButton label="Larger text" glyph="+" onPress={() => set({ scriptSize: Math.min(scriptSize.max, settings.scriptSize + 2) })} />
-          </Row>
+          {textSize !== null && (
+            <Row label="Text size" note="Saved with this script">
+              <IconButton label="Smaller text" glyph="−" onPress={() => onTextSize(Math.max(scriptSize.min, textSize - 2))} />
+              <Text style={styles.value}>{textSize}px</Text>
+              <IconButton label="Larger text" glyph="+" onPress={() => onTextSize(Math.min(scriptSize.max, textSize + 2))} />
+            </Row>
+          )}
           <Row label="Mirror text">
             <Switch value={settings.mirrorText} onValueChange={(v) => set({ mirrorText: v })} accessibilityLabel="Mirror text" />
           </Row>

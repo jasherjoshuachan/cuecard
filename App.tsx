@@ -8,6 +8,7 @@ import {
   AppState,
   type GestureResponderEvent,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -29,26 +30,28 @@ import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Cont
 import { Guides } from './src/components/Guides';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
+import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
+import { activeScript, newId, removeScript } from './src/library';
 import { insetsFor } from './src/safeZones';
 import {
   clipUri,
-  DEFAULT_SETTINGS,
   deleteClip,
   deletePath,
   fileUri,
   hasFootage,
   joinedOutputUri,
   keepTake,
-  loadProject,
+  loadLibrary,
   planScript,
-  type Project,
-  saveProject,
+  saveLibrary,
+  type Script,
+  type Scripts,
 } from './src/store';
-import { colors, radius, space, type } from './src/theme';
+import { colors, radius, scriptSize, space, type } from './src/theme';
 
 export default function App() {
   return (
@@ -105,13 +108,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     return () => clearTimeout(t);
   }, [saved]);
 
-  const [project, setProject] = useState<Project>(
-    () => loadProject() ?? { scenes: [], current: 0, settings: DEFAULT_SETTINGS },
-  );
-  const { scenes, current, settings } = project;
+  const [lib, setLib] = useState<Scripts>(loadLibrary);
   useEffect(() => {
-    saveProject(project);
-  }, [project]);
+    saveLibrary(lib);
+  }, [lib]);
+  const script = activeScript(lib);
+  const scenes = script?.scenes ?? [];
+  const current = script?.current ?? 0;
+  const settings = lib.settings;
 
   const [position, setPosition] = useState<'front' | 'back'>('front');
   const device = useCameraDevice(position);
@@ -130,7 +134,9 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   }, []);
 
   const [sheet, setSheet] = useState(false);
-  const [editor, setEditor] = useState(scenes.length === 0);
+  const [list, setList] = useState(false);
+  // 'edit' edits the open script, 'new' pastes a new one.
+  const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -156,7 +162,20 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     return () => clearInterval(t);
   }, [recording]);
 
-  const update = useCallback((patch: Partial<Project>) => setProject((p) => ({ ...p, ...patch })), []);
+  /** Changes the open script. */
+  const update = useCallback(
+    (patch: Partial<Pick<Script, 'title' | 'scenes' | 'current' | 'textSize'>>) =>
+      setLib((l) => ({
+        ...l,
+        // Only new words or takes count as an edit for the newest-first list, not moving between scenes.
+        scripts: l.scripts.map((s) =>
+          s.id === l.active
+            ? { ...s, ...patch, updated: patch.scenes || patch.title !== undefined ? Date.now() : s.updated }
+            : s,
+        ),
+      })),
+    [],
+  );
 
   const startRecording = async () => {
     try {
@@ -210,7 +229,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1 } : sc));
     setPending(null);
     update({ scenes: next, current: Math.min(pending.scene + 1, scenes.length - 1) });
-    setSaved(`Scene ${pending.scene + 1} saved`);
+    setSaved(
+      next.every((sc) => sc.clip) && pending.scene === scenes.length - 1
+        ? `All ${scenes.length} scenes saved · tap ⤓ to export`
+        : `Scene ${pending.scene + 1} saved`,
+    );
   };
 
   const retake = () => {
@@ -218,12 +241,26 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     setPending(null);
   };
 
-  const applyScript = (texts: string[]) => {
+  const applyScript = (title: string, texts: string[]) => {
+    if (editor === 'new' || !script) {
+      const id = newId();
+      const fresh: Script = {
+        id,
+        title,
+        scenes: texts.map((text) => ({ text, takes: 0 })),
+        current: 0,
+        textSize: script?.textSize ?? scriptSize.default,
+        updated: Date.now(),
+      };
+      setLib((l) => ({ ...l, active: id, scripts: [...l.scripts, fresh] }));
+      setEditor(null);
+      return;
+    }
     const { scenes: nextScenes, dropped } = planScript(scenes, texts);
     const apply = () => {
       dropped.forEach(deleteClip);
-      update({ scenes: nextScenes, current: Math.min(current, nextScenes.length - 1) });
-      setEditor(false);
+      update({ title, scenes: nextScenes, current: Math.min(current, nextScenes.length - 1) });
+      setEditor(null);
     };
     if (dropped.length === 0) return apply();
     Alert.alert(
@@ -234,6 +271,16 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         { text: 'Remove and use script', style: 'destructive', onPress: apply },
       ],
     );
+  };
+
+  const openScript = (id: string) => setLib((l) => ({ ...l, active: id }));
+  // iOS can drop a modal that opens while another is still sliding away, so wait for the list to go.
+  const afterListCloses = (fn: () => void) => setTimeout(fn, Platform.OS === 'ios' ? 450 : 0);
+
+  const deleteScript = (id: string) => {
+    const { lib: next, dropped } = removeScript(lib, id);
+    dropped.forEach(deleteClip);
+    setLib(next);
   };
 
   const doExport = async () => {
@@ -319,7 +366,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       {device ? (
         <Camera
           style={StyleSheet.absoluteFill}
-          isActive={appActive && !editor && !playUri}
+          isActive={appActive && !editor && !list && !playUri}
           device={device}
           outputs={[videoOutput]}
           constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
@@ -351,7 +398,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         onLayout={(e) => setClearTop(e.nativeEvent.layout.height)}
       >
         <View style={styles.headerRow}>
-          <IconButton label="Edit script" glyph="✎" disabled={locked} onPress={() => setEditor(true)} />
+          <IconButton label="Scripts" glyph="☰" disabled={locked} onPress={() => setList(true)} />
           <View style={styles.sceneNav}>
             <IconButton
               label="Previous scene"
@@ -377,12 +424,16 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             index={current}
             total={scenes.length}
             text={scenes[current].text}
-            size={settings.scriptSize}
+            size={script?.textSize ?? scriptSize.default}
             mirror={settings.mirrorText}
             width={cardWidth}
           />
         ) : (
-          <Pressable style={[styles.emptyCard, { width: cardWidth }]} onPress={() => setEditor(true)} accessibilityRole="button">
+          <Pressable
+            style={[styles.emptyCard, { width: cardWidth }]}
+            onPress={() => setEditor(script ? 'edit' : 'new')}
+            accessibilityRole="button"
+          >
             <Text style={styles.emptyTitle}>Paste script</Text>
             <Text style={styles.emptyText}>Start each scene with “Scene 1”, “Scene 2”…</Text>
           </Pressable>
@@ -488,18 +539,41 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         visible={sheet}
         onClose={() => setSheet(false)}
         settings={settings}
-        onChange={(s) => update({ settings: s })}
+        onChange={(s) => setLib((l) => ({ ...l, settings: s }))}
         exposure={exposure}
         exposureRange={exposureRange}
         onExposure={setExposure}
         maxFps={maxFps}
         landscape={landscape}
+        textSize={script ? script.textSize : null}
+        onTextSize={(n) => update({ textSize: n })}
+      />
+      <ScriptList
+        visible={list}
+        scripts={lib.scripts}
+        active={lib.active}
+        onClose={() => setList(false)}
+        onOpen={(id) => {
+          openScript(id);
+          setList(false);
+        }}
+        onEdit={(id) => {
+          openScript(id);
+          setList(false);
+          afterListCloses(() => setEditor('edit'));
+        }}
+        onNew={() => {
+          setList(false);
+          afterListCloses(() => setEditor('new'));
+        }}
+        onDelete={deleteScript}
       />
       <ScriptEditor
-        visible={editor}
-        initial={scenes.map((s, i) => `Scene ${i + 1}\n${s.text}`).join('\n\n')}
-        hasRecordings={anyRecorded}
-        onCancel={() => setEditor(false)}
+        visible={editor !== null}
+        initial={editor === 'edit' ? scenes.map((s, i) => `Scene ${i + 1}\n${s.text}`).join('\n\n') : ''}
+        initialTitle={editor === 'edit' ? (script?.title ?? '') : ''}
+        hasRecordings={editor === 'edit' && anyRecorded}
+        onCancel={() => setEditor(null)}
         onSave={applyScript}
       />
     </View>
