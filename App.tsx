@@ -184,6 +184,9 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   );
 
   const starting = useRef(false);
+  // `recording` stays true until the file is finished, so a second press would call stop twice
+  // (Android throws "Not currently recording!"). Cleared when the next recording starts.
+  const stopping = useRef(false);
   const startRecording = async () => {
     // A double tap or a bouncy remote must not start two recorders.
     if (starting.current || recording) return;
@@ -209,6 +212,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           }
         },
       );
+      stopping.current = false;
       setRecording(true);
     } catch (e) {
       Alert.alert('Could not start recording', (e as Error).message);
@@ -218,9 +222,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   };
 
   const stopRecording = async () => {
+    if (stopping.current) return;
+    stopping.current = true;
     try {
       await recorder.current?.stopRecording();
     } catch (e) {
+      stopping.current = false;
       Alert.alert('Could not stop recording', (e as Error).message);
     }
   };
