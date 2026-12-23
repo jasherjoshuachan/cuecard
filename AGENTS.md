@@ -28,6 +28,8 @@ npx expo-doctor              # dependency and config checks
 - `modules/clip-joiner/`: local native module that joins clips. iOS logic is in `ios/ClipJoin.swift` (no Expo import) so `mac-test/run.sh` can run it on macOS against generated clips; Android uses Media3 Transformer.
 - `modules/capture-buttons/`: volume buttons and Bluetooth remotes as a shutter. iOS uses AVCaptureEventInteraction (17.2+, only fires while a capture session runs); Android wraps the activity window's key callback, so no generated file changes.
 - `tests/`: Node's built-in test runner on the pure logic (`node --test tests/`).
+- `e2e/`: Maestro flows (Android emulator, iOS simulator without camera). `e2e-ios/`: XCUITest for a real
+  iPhone (record, volume keys, export), run with `scripts/e2e-ios.sh`; see its README.
 
 ## Rules
 

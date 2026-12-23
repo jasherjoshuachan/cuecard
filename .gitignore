@@ -46,3 +46,6 @@ yarn-error.*
 
 # generated native folders
 modules/*/android/build/
+
+# iPhone UI test project and build output (scripts/e2e-ios.sh)
+e2e-ios/build/

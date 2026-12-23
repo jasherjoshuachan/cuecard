@@ -4,6 +4,7 @@ import { fromLegacy, type LegacyProject, type Library, newId, normalize } from '
 import { clipName } from './project';
 import type { GuideId } from './safeZones';
 import { scriptSize } from './theme';
+import { uiTest } from './testMode';
 
 export { clipName, planScript } from './project';
 
@@ -34,7 +35,9 @@ export const DEFAULT_SETTINGS: Settings = {
   countdown: 0,
 };
 
-const root = new Directory(Paths.document, 'cuecard');
+// The iPhone UI tests get their own folder, emptied on every launch (src/testMode.ts).
+const root = new Directory(Paths.document, uiTest ? 'cuecard-uitest' : 'cuecard');
+if (uiTest && root.exists) root.delete();
 const clipsDir = new Directory(root, 'clips');
 const exportDir = new Directory(root, 'export');
 // A fresh File object every time: moveSync rewrites the moved object's uri (see atomicSave.ts).
