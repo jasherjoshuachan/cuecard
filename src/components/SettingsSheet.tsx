@@ -85,6 +85,11 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
               <IconButton label="Larger text" glyph="+" onPress={() => onTextSize(Math.min(scriptSize.max, textSize + 2))} />
             </Row>
           )}
+          <Row label="Countdown" note="3-2-1 before recording starts">
+            {([0, 3] as const).map((c) => (
+              <Pill key={c} label={c === 0 ? 'Off' : `${c} s`} active={settings.countdown === c} onPress={() => set({ countdown: c })} />
+            ))}
+          </Row>
           <Row label="Mirror text">
             <Switch value={settings.mirrorText} onValueChange={(v) => set({ mirrorText: v })} accessibilityLabel="Mirror text" />
           </Row>
