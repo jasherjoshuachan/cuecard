@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { splitScript } from '../script';
+import { formatDuration, readingSeconds } from '../timing';
 import { colors, radius, space, type } from '../theme';
 
 type Props = {
@@ -42,6 +43,7 @@ export function ScriptEditor({ visible, initial, initialTitle, hasRecordings, on
           </Pressable>
           <Text style={styles.count}>
             {scenes.length} {scenes.length === 1 ? 'scene' : 'scenes'}
+            {scenes.length > 0 ? ` · ~${formatDuration(scenes.reduce((t, sc) => t + readingSeconds(sc), 0))}` : ''}
           </Text>
           <Pressable
             onPress={() => onSave(title.trim(), scenes)}

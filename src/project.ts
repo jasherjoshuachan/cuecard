@@ -1,5 +1,6 @@
 /** `clip` is a file name inside the clips folder, never a full path: iOS can move the app folder. */
-export type Scene = { text: string; clip?: string; takes: number };
+/** `duration` is the kept take's length in seconds, from the recording timer. */
+export type Scene = { text: string; clip?: string; takes: number; duration?: number };
 
 /** Older saves stored a full path; keep only the file name. */
 export const clipName = (stored: string) => stored.split('/').pop() ?? stored;
