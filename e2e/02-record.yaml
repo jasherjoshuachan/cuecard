@@ -30,5 +30,6 @@ appId: io.github.jasherjoshuachan.cuecard
 - tapOn: "Stop recording"
 - assertVisible: "Delete this take and record again"
 - assertVisible: "Scene 1 of 2, 1 of 2 recorded"
+- assertVisible: "Go to scene 1, recorded"
 - tapOn: "Delete this take and record again"
 - assertVisible: "Scene 1 of 2, 1 of 2 recorded"

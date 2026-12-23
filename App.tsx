@@ -628,7 +628,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           )}
         </View>
         {hasScenes && (
-          <SceneDots states={dotStates} current={current} disabled={locked} onPick={(i) => update({ current: i })} />
+          <SceneDots states={dotStates} kept={scenes.map((s) => !!s.clip)} current={current} disabled={locked} onPick={(i) => update({ current: i })} />
         )}
         {pending ? (
           <View style={styles.reviewRow}>
