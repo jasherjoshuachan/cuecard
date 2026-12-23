@@ -18,6 +18,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
+  type CameraRef,
   CommonResolutions,
   type Recorder,
   useCameraDevice,
@@ -142,6 +143,10 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
+  const camera = useRef<CameraRef>(null);
+  // The camera forgets zoom and brightness when it pauses (editor, playback, app in background) on Android,
+  // and the props don't change, so nothing re-sends them. Re-apply them every time it starts.
+  const reapply = useRef({ zoom: 1, exposure: 0, canExpose: false });
   // Playback: the take just recorded (pending), or a kept take the user chose to watch.
   const [watching, setWatching] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
@@ -340,6 +345,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     setZoom(Math.min(Math.min(device.maxZoom, neutralZoom * 10), Math.max(device.minZoom, z)));
   };
 
+  reapply.current = { zoom, exposure, canExpose: exposureRange !== null };
+
   const zoomChips = device
     ? [
         device.minZoom < neutralZoom ? { label: '.5', z: device.minZoom } : null,
@@ -365,6 +372,13 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     <View style={styles.fill} onTouchMove={onTouchMove} onTouchEnd={() => (pinch.current = null)}>
       {device ? (
         <Camera
+          ref={camera}
+          onStarted={() => {
+            const c = camera.current?.controller;
+            const { zoom: z, exposure: x, canExpose } = reapply.current;
+            c?.setZoom(z).catch(() => {});
+            if (canExpose) c?.setExposureBias(x).catch(() => {});
+          }}
           style={StyleSheet.absoluteFill}
           isActive={appActive && !editor && !list && !playUri}
           device={device}
@@ -374,7 +388,15 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           exposure={exposureRange ? exposure : undefined}
           orientationSource="interface"
           resizeMode="contain"
-          onError={(e) => Alert.alert('Camera error', e.message)}
+          onError={(e) => {
+            // Android (CameraX) cancels a zoom or brightness change made while the camera is paused or
+            // still opening, and reports it as an error. Harmless: onStarted re-applies them.
+            if (/camera is not active/i.test(e.message)) {
+              console.warn('Cuecard:', e.message);
+              return;
+            }
+            Alert.alert('Camera error', e.message);
+          }}
         />
       ) : (
         <View style={[styles.fill, styles.center]}>
