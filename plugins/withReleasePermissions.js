@@ -24,17 +24,26 @@ function releaseManifest(permissions = REMOVED) {
   ].join('\n');
 }
 
+// This plugin owns android/app/src/release/AndroidManifest.xml and overwrites it on every prebuild.
+// Anything else a release-only manifest needs goes into releaseManifest() here, not into a second writer.
+function writeReleaseManifest(platformProjectRoot) {
+  const dir = path.join(platformProjectRoot, 'app', 'src', 'release');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'AndroidManifest.xml');
+  fs.writeFileSync(file, releaseManifest());
+  return file;
+}
+
 const withReleasePermissions = (config) =>
   withDangerousMod(config, [
     'android',
     async (cfg) => {
-      const dir = path.join(cfg.modRequest.platformProjectRoot, 'app', 'src', 'release');
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'AndroidManifest.xml'), releaseManifest());
+      writeReleaseManifest(cfg.modRequest.platformProjectRoot);
       return cfg;
     },
   ]);
 
 module.exports = withReleasePermissions;
 module.exports.releaseManifest = releaseManifest;
+module.exports.writeReleaseManifest = writeReleaseManifest;
 module.exports.REMOVED = REMOVED;
