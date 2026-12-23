@@ -75,7 +75,17 @@ export function loadLibrary(): Scripts {
       }),
     }));
     return normalize(lib);
-  } catch {
+  } catch (e) {
+    // Never let the empty library overwrite a save we failed to read: set the file aside first.
+    console.warn('Cuecard: could not read saved scripts', e);
+    try {
+      for (const name of ['real', 'tmp'] as const) {
+        const f = libraryFiles(name);
+        if (f.exists) f.moveSync(new File(root, `library-unreadable-${Date.now()}-${name}.json`), { overwrite: true });
+      }
+    } catch {
+      // nothing more we can do
+    }
     return empty;
   }
 }

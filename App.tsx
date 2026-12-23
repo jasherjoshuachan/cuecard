@@ -8,6 +8,7 @@ import {
   AppState,
   type GestureResponderEvent,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -166,7 +167,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     (patch: Partial<Pick<Script, 'title' | 'scenes' | 'current' | 'textSize'>>) =>
       setLib((l) => ({
         ...l,
-        scripts: l.scripts.map((s) => (s.id === l.active ? { ...s, ...patch, updated: Date.now() } : s)),
+        // Only new words or takes count as an edit for the newest-first list, not moving between scenes.
+        scripts: l.scripts.map((s) =>
+          s.id === l.active
+            ? { ...s, ...patch, updated: patch.scenes || patch.title !== undefined ? Date.now() : s.updated }
+            : s,
+        ),
       })),
     [],
   );
@@ -268,6 +274,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   };
 
   const openScript = (id: string) => setLib((l) => ({ ...l, active: id }));
+  // iOS can drop a modal that opens while another is still sliding away, so wait for the list to go.
+  const afterListCloses = (fn: () => void) => setTimeout(fn, Platform.OS === 'ios' ? 450 : 0);
 
   const deleteScript = (id: string) => {
     const { lib: next, dropped } = removeScript(lib, id);
@@ -552,11 +560,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         onEdit={(id) => {
           openScript(id);
           setList(false);
-          setEditor('edit');
+          afterListCloses(() => setEditor('edit'));
         }}
         onNew={() => {
           setList(false);
-          setEditor('new');
+          afterListCloses(() => setEditor('new'));
         }}
         onDelete={deleteScript}
       />
