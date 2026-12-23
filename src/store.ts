@@ -1,7 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { readAtomic, saveAtomic } from './atomicSave';
+import { fromLegacy, type LegacyProject, type Library, newId, normalize } from './library';
 import { clipName } from './project';
 import type { GuideId } from './safeZones';
+import { scriptSize } from './theme';
 
 export { clipName, planScript } from './project';
 
@@ -16,17 +18,16 @@ export type Settings = {
   fps: 30 | 60;
   guide: GuideId;
   faceBand: boolean;
-  scriptSize: number;
   mirrorText: boolean;
 };
-export type Project = { scenes: Scene[]; current: number; settings: Settings };
+export type { Script } from './library';
+export type Scripts = Library<Settings>;
 
 export const DEFAULT_SETTINGS: Settings = {
   resolution: '4K',
   fps: 60,
   guide: 'all-portrait',
   faceBand: true,
-  scriptSize: 22,
   mirrorText: false,
 };
 
@@ -34,8 +35,10 @@ const root = new Directory(Paths.document, 'cuecard');
 const clipsDir = new Directory(root, 'clips');
 const exportDir = new Directory(root, 'export');
 // A fresh File object every time: moveSync rewrites the moved object's uri (see atomicSave.ts).
-const projectFiles = (name: 'real' | 'tmp') =>
-  new File(root, name === 'real' ? 'project.json' : 'project.json.tmp');
+const fileSet = (base: string) => (name: 'real' | 'tmp') => new File(root, name === 'real' ? base : `${base}.tmp`);
+const libraryFiles = fileSet('library.json');
+// The single-script save from before saved scripts. Read once to migrate, never written or deleted.
+const legacyFiles = fileSet('project.json');
 
 function ensureDirs() {
   for (const d of [root, clipsDir, exportDir]) if (!d.exists) d.create({ intermediates: true });
@@ -49,35 +52,55 @@ export const clipUri = (name: string) => new File(clipsDir, clipName(name)).uri;
 /** A file URI for a just-recorded take, which the recorder hands back as a plain path. */
 export const fileUri = (pathOrUri: string) => asFile(pathOrUri).uri;
 
-export function loadProject(): Project | null {
+/** Loads the saved scripts, migrating the old single-script save on first run. */
+export function loadLibrary(): Scripts {
+  const empty: Scripts = { active: '', scripts: [], settings: DEFAULT_SETTINGS };
   try {
-    const text = readAtomic(projectFiles);
-    if (text === null) return null;
-    const p = JSON.parse(text) as Project;
-    p.scenes = p.scenes.map((s) => {
-      if (!s.clip) return s;
-      const name = clipName(s.clip);
-      return new File(clipsDir, name).exists ? { ...s, clip: name } : { ...s, clip: undefined };
-    });
-    p.settings = { ...DEFAULT_SETTINGS, ...p.settings };
-    p.current = Math.min(Math.max(0, p.current), Math.max(0, p.scenes.length - 1));
-    return p;
-  } catch {
-    return null;
+    let lib: Scripts;
+    const text = readAtomic(libraryFiles);
+    if (text !== null) {
+      lib = JSON.parse(text) as Scripts;
+    } else {
+      const old = readAtomic(legacyFiles);
+      if (old === null) return empty;
+      lib = fromLegacy(JSON.parse(old) as LegacyProject<Settings>, scriptSize.default, newId(), Date.now());
+    }
+    lib.settings = { ...DEFAULT_SETTINGS, ...lib.settings };
+    lib.scripts = lib.scripts.map((sc) => ({
+      ...sc,
+      scenes: sc.scenes.map((s) => {
+        if (!s.clip) return s;
+        const name = clipName(s.clip);
+        return new File(clipsDir, name).exists ? { ...s, clip: name } : { ...s, clip: undefined };
+      }),
+    }));
+    return normalize(lib);
+  } catch (e) {
+    // Never let the empty library overwrite a save we failed to read: set the file aside first.
+    console.warn('Cuecard: could not read saved scripts', e);
+    try {
+      for (const name of ['real', 'tmp'] as const) {
+        const f = libraryFiles(name);
+        if (f.exists) f.moveSync(new File(root, `library-unreadable-${Date.now()}-${name}.json`), { overwrite: true });
+      }
+    } catch {
+      // nothing more we can do
+    }
+    return empty;
   }
 }
 
 /**
- * Writes to a temp file, then swaps it in, so a crash mid-write never leaves a broken project.
+ * Writes to a temp file, then swaps it in, so a crash mid-write never leaves a broken save.
  * Never throws: a failed save must not take the recorder down. Returns false when it failed.
  */
-export function saveProject(p: Project): boolean {
+export function saveLibrary(lib: Scripts): boolean {
   try {
     ensureDirs();
-    saveAtomic(projectFiles, JSON.stringify(p));
+    saveAtomic(libraryFiles, JSON.stringify(lib));
     return true;
   } catch (e) {
-    console.warn('Cuecard: could not save the project', e);
+    console.warn('Cuecard: could not save scripts', e);
     return false;
   }
 }

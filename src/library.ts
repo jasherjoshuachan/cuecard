@@ -1,0 +1,71 @@
+// Saved scripts. Pure logic, kept free of expo imports so it can be unit tested.
+import type { Scene } from './project';
+
+/** One saved script with its own scenes, takes, place and text size. */
+export type Script = {
+  id: string;
+  title: string;
+  scenes: Scene[];
+  current: number;
+  textSize: number;
+  updated: number;
+};
+
+export type Library<S> = { active: string; scripts: Script[]; settings: S };
+
+/** The single-script save from before saved scripts existed. */
+export type LegacyProject<S> = { scenes: Scene[]; current: number; settings: S & { scriptSize?: number } };
+
+export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** The title to show: the one typed, else the first words of the script, else "Untitled script". */
+export function titleFor(s: Pick<Script, 'title' | 'scenes'>): string {
+  if (s.title.trim()) return s.title.trim();
+  const first = s.scenes[0]?.text.replace(/\s+/g, ' ').trim() ?? '';
+  if (!first) return 'Untitled script';
+  const words = first.split(' ');
+  return words.length > 6 ? `${words.slice(0, 6).join(' ')}…` : first;
+}
+
+export function activeScript<S>(lib: Library<S>): Script | undefined {
+  return lib.scripts.find((s) => s.id === lib.active);
+}
+
+/** Wraps the old single-script save as the first saved script, keeping its takes and text size. */
+export function fromLegacy<S>(
+  p: LegacyProject<S>,
+  defaultSize: number,
+  id: string,
+  now: number,
+): Library<Omit<S, 'scriptSize'>> {
+  const { scriptSize, ...settings } = p.settings;
+  const scripts: Script[] =
+    p.scenes.length === 0
+      ? []
+      : [{ id, title: '', scenes: p.scenes, current: p.current, textSize: scriptSize ?? defaultSize, updated: now }];
+  return { active: scripts[0]?.id ?? '', scripts, settings };
+}
+
+/** Repairs a loaded library: a valid active id, in-range scene positions. */
+export function normalize<S>(lib: Library<S>): Library<S> {
+  const scripts = lib.scripts.map((s) => ({
+    ...s,
+    current: Math.min(Math.max(0, s.current), Math.max(0, s.scenes.length - 1)),
+  }));
+  const active = scripts.some((s) => s.id === lib.active) ? lib.active : (newest(scripts)?.id ?? '');
+  return { ...lib, scripts, active };
+}
+
+/** Removes a script. Returns the new library and the clip names to delete. */
+export function removeScript<S>(lib: Library<S>, id: string): { lib: Library<S>; dropped: string[] } {
+  const gone = lib.scripts.find((s) => s.id === id);
+  const scripts = lib.scripts.filter((s) => s.id !== id);
+  const active = lib.active === id ? (newest(scripts)?.id ?? '') : lib.active;
+  const dropped = gone ? gone.scenes.map((s) => s.clip).filter((c): c is string => !!c) : [];
+  return { lib: { ...lib, scripts, active }, dropped };
+}
+
+/** Newest first, for the list. */
+export const byRecent = (scripts: Script[]) => [...scripts].sort((a, b) => b.updated - a.updated);
+
+const newest = (scripts: Script[]) => byRecent(scripts)[0];
