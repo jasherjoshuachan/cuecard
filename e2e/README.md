@@ -23,6 +23,14 @@ phone, including takes never exported) and the run clears it again at the end. F
 in Photos each run. Rotation is locked to portrait during the run and put back afterwards. Use a test
 phone or an emulator.
 
+**On an emulator, start it with both cameras.** An AVD created with no front camera
+(`hw.camera.front=none`) makes every recording flow fail with "No default FRONT Camera found". That's
+the emulator, not the app. Pass the cameras on the command line:
+
+```bash
+$ANDROID_HOME/emulator/emulator -avd <your-avd> -camera-back virtualscene -camera-front emulated
+```
+
 Notes:
 - Android only for now. The iPhone simulator has no camera, and iOS labels differ ("DELETE" is "Delete").
 - `helpers/wait-panel.yaml` waits about 5 s after a volume key: Android's volume panel swallows the next tap.
