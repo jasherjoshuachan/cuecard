@@ -1,0 +1,24 @@
+# Record, retake, keep; reading time and take length on the camera screen.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- assertVisible: "~6 s to read"
+# Retake throws the take away.
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- assertVisible: ".*/ ~6 s"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Stop recording"
+- tapOn: "Delete this take and record again"
+- assertVisible: "Start recording"
+- assertVisible: "Scene 1 of 2"
+# Keep moves to the next scene.
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 2 of 2"
+- extendedWaitUntil:
+    visible: "~2 s to read"
+    timeout: 8000
+- tapOn: "Previous scene"
+- assertVisible: "~6 s to read · take [0-9]+ s"
+- assertVisible: "Watch the saved take of scene 1"

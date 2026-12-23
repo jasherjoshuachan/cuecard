@@ -1,0 +1,28 @@
+# Fresh install: no "Camera error" pop-up on launch, after Settings, or after a zoom change.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Camera error"
+- tapOn: "Settings"
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Camera error"
+# The 2x chip only shows on cameras that zoom that far.
+- tapOn:
+    text: "Zoom 2"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    text: "Zoom 1×"
+    optional: true
+- assertNotVisible: "Camera error"
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: "Camera error"
+- assertVisible: "Scene 1 of 2"

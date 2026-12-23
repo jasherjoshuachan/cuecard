@@ -1,0 +1,32 @@
+# End-to-end flows
+
+Maestro flows that drive the release build on an Android phone or emulator. Each flow starts from a
+fresh install (app data cleared, camera and microphone allowed) and pastes the same 2-scene script, so
+any flow can run on its own.
+
+```bash
+scripts/e2e.sh android/app/build/outputs/apk/release/app-release.apk   # install, then run all
+scripts/e2e.sh e2e/05-countdown.yaml                                   # one flow, installed build
+```
+
+| Flow | Checks |
+|------|--------|
+| `01-launch` | No "Camera error" pop-up after Settings, a zoom change or a relaunch |
+| `02-record` | Retake, Keep, reading time, take length, the "Watch" button |
+| `03-scripts` | New script, text size per script, Edit keeps takes, Copy, Delete, empty state |
+| `04-volume-keys` | Volume keys start and stop recording only on the camera screen |
+| `05-countdown` | Countdown setting, cancel, Watch disabled while counting, volume keys through the countdown |
+| `06-export` | Every scene kept, then export of the clips and one joined video to Photos |
+
+**On a real phone, read this first.** Each flow wipes Cuecard's data (every script and take on the
+phone, including takes never exported) and the run clears it again at the end. Flow 06 leaves 3 videos
+in Photos each run. Rotation is locked to portrait during the run and put back afterwards. Use a test
+phone or an emulator.
+
+Notes:
+- Android only for now. The iPhone simulator has no camera, and iOS labels differ ("DELETE" is "Delete").
+- `helpers/wait-panel.yaml` waits about 5 s after a volume key: Android's volume panel swallows the next tap.
+- `helpers/dismiss.yaml` taps away the emulator's occasional "Camera error" while the fake camera opens,
+  so the very first launch isn't checked for it.
+- A flow is retried once only when Maestro loses the device (DeviceServerDied), never after a failed check.
+- Not wired into `scripts/verify.sh`: it needs a device and takes about 10 minutes.

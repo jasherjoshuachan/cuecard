@@ -1,0 +1,11 @@
+# The emulator's fake camera can raise "Camera error" while it opens; tap it away.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- repeat:
+    while:
+      visible: "Camera error"
+    times: 5
+    commands:
+      - tapOn: "OK"
+      - waitForAnimationToEnd:
+          timeout: 1500

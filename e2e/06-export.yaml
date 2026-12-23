@@ -1,0 +1,21 @@
+# Record every scene, then export: the clips plus one joined video go to Photos.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 2 of 2"
+- runFlow: helpers/keep-take.yaml
+# The "All 2 scenes saved" toast can fade before this runs; the dots show it for good.
+- assertVisible: "Go to scene 1, recorded"
+- assertVisible: "Go to scene 2, recorded"
+- tapOn: "Export to Photos"
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Saved to Photos"
+    timeout: 60000
+- assertVisible: "2 clips and one joined video."
+- tapOn: "OK"

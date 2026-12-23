@@ -1,0 +1,21 @@
+# Fresh install state (app data cleared, camera and microphone allowed), then a 2-scene script.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions:
+      all: allow
+- runFlow: dismiss.yaml
+- tapOn: "Title (optional)"
+- inputText: "Launch video"
+- tapOn:
+    text: "Paste your script.*"
+- inputText: "Hi I am Jasher and this is the first scene of my launch video"
+- pressKey: Enter
+- pressKey: Enter
+- inputText: "Short second scene"
+- assertVisible: "2 scenes · ~8 s"
+- tapOn: "Use script"
+- runFlow: dismiss.yaml
+- assertVisible: "Scene 1 of 2"
