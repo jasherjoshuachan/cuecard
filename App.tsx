@@ -189,10 +189,18 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     [],
   );
 
+  // A press while a start is in flight (recording is not true yet) must not start a second recorder.
+  const starting = useRef(false);
+  // The user pressed stop. A stop that lands right after the start leaves no footage and the camera
+  // reports an error (Android: ERROR_NO_VALID_DATA); that's not worth an alert.
+  const userStopped = useRef(false);
   const startRecording = async () => {
+    if (starting.current || recording) return;
+    starting.current = true;
     try {
       // Before the recorder exists, so the buzz is not in the take.
       Vibration.vibrate(40);
+      userStopped.current = false;
       const rec = await videoOutput.createRecorder({});
       recorder.current = rec;
       const scene = current;
@@ -208,7 +216,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           if (hasFootage(path)) {
             setPending({ path, scene });
             Alert.alert('Recording stopped early', `${e.message}\n\nWhat was captured is kept. Keep it or retake.`);
-          } else {
+          } else if (!userStopped.current) {
             Alert.alert('Recording stopped', e.message);
           }
         },
@@ -216,20 +224,23 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       setRecording(true);
     } catch (e) {
       Alert.alert('Could not start recording', (e as Error).message);
+    } finally {
+      starting.current = false;
     }
   };
 
   /** The record button: checks storage, then counts down (if set) or starts. A press while counting cancels. */
   const beginRecording = () => {
     if (count !== null) return setCount(null);
-    let free: number | null = null;
+    if (starting.current || recording) return;
+    let free: number | undefined;
     try {
       free = Paths.availableDiskSpace;
     } catch {
       // Unknown free space: record without the warning rather than block.
     }
     const fps = settings.fps === 60 && maxFps >= 60 ? 60 : 30;
-    const warning = free === null ? null : lowStorageWarning(free, settings.resolution, fps);
+    const warning = typeof free === 'number' ? lowStorageWarning(free, settings.resolution, fps) : null;
     const go = () => (settings.countdown > 0 ? setCount(settings.countdown) : startRecording());
     if (!warning) return go();
     Alert.alert('Low storage', warning, [
@@ -242,7 +253,10 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     if (count === null) return;
     if (count === 0) {
       setCount(null);
-      startRecording();
+      // Only start if the camera screen is still live and nothing else took over meanwhile.
+      if (!recording && appActive && !editor && !list && !handoff && !sheet && !pending && !watching && busy === null) {
+        startRecording();
+      }
       return;
     }
     const t = setTimeout(() => setCount((c) => (c === null ? null : c - 1)), 1000);
@@ -256,6 +270,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   }, [appActive]);
 
   const stopRecording = async () => {
+    userStopped.current = true;
     try {
       await recorder.current?.stopRecording();
       Vibration.vibrate(40);
@@ -590,7 +605,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
                 <IconButton
                   label={`Watch the saved take of scene ${current + 1}`}
                   glyph="▶︎"
-                  disabled={busy !== null}
+                  disabled={busy !== null || count !== null}
                   onPress={() => setWatching(currentClip)}
                 />
               )}
