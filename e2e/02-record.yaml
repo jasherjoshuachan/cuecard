@@ -12,10 +12,10 @@ appId: io.github.jasherjoshuachan.cuecard
 - tapOn: "Stop recording"
 - tapOn: "Delete this take and record again"
 - assertVisible: "Start recording"
-- assertVisible: "Scene 1 of 2"
+- assertVisible: "Scene 1 of 2(, .*)?"
 # Keep moves to the next scene.
 - runFlow: helpers/keep-take.yaml
-- assertVisible: "Scene 2 of 2"
+- assertVisible: "Scene 2 of 2(, .*)?"
 - extendedWaitUntil:
     visible: "~2 s to read"
     timeout: 8000

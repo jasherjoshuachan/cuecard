@@ -7,10 +7,16 @@ appId: io.github.jasherjoshuachan.cuecard
     permissions:
       all: allow
 - runFlow: dismiss.yaml
-- tapOn: "Title (optional)"
+- tapOn: "Title \\(optional\\)|Script title.*"
 - inputText: "Launch video"
+# iOS shows a one-time keyboard tip with a Continue button.
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
 - tapOn:
-    text: "Paste your script.*"
+    text: "Paste your script.*|Script Paste.*"
 - inputText: "Hi I am Jasher and this is the first scene of my launch video"
 - pressKey: Enter
 - pressKey: Enter
@@ -18,4 +24,4 @@ appId: io.github.jasherjoshuachan.cuecard
 - assertVisible: "2 scenes · ~8 s"
 - tapOn: "Use script"
 - runFlow: dismiss.yaml
-- assertVisible: "Scene 1 of 2"
+- assertVisible: "Scene 1 of 2(, .*)?"

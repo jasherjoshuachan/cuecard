@@ -32,7 +32,11 @@ $ANDROID_HOME/emulator/emulator -avd <your-avd> -camera-back virtualscene -camer
 ```
 
 Notes:
-- Android only for now. The iPhone simulator has no camera, and iOS labels differ ("DELETE" is "Delete").
+- Android only for now: the iPhone simulator has no camera, and `scripts/e2e.sh` and flow 04 (volume
+  keys through `adb`) are Android-only. The checks match both platforms' labels so the flows can move to a
+  real iPhone later: the scene header is "Scene 1 of 2" on screen but "Scene 1 of 2, 0 of 2 recorded" to
+  VoiceOver, so flows match `Scene 1 of 2(, .*)?`; alert buttons are `DELETE|Delete`; editor fields match
+  Android's hint text or iOS's label (`Title \\(optional\\)|Script title.*`).
 - `helpers/wait-panel.yaml` waits about 5 s after a volume key: Android's volume panel swallows the next tap.
 - `helpers/dismiss.yaml` taps away the emulator's occasional "Camera error" while the fake camera opens,
   so the very first launch isn't checked for it.

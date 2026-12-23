@@ -3,7 +3,7 @@ appId: io.github.jasherjoshuachan.cuecard
 ---
 - runFlow: helpers/fresh.yaml
 - runFlow: helpers/keep-take.yaml
-- assertVisible: "Scene 2 of 2"
+- assertVisible: "Scene 2 of 2(, .*)?"
 - runFlow: helpers/keep-take.yaml
 # The "All 2 scenes saved" toast can fade before this runs; the dots show it for good.
 - assertVisible: "Go to scene 1, recorded"
@@ -11,9 +11,9 @@ appId: io.github.jasherjoshuachan.cuecard
 - tapOn: "Export to Photos"
 - runFlow:
     when:
-      visible: "Allow"
+      visible: "Allow|Allow Full Access"
     commands:
-      - tapOn: "Allow"
+      - tapOn: "Allow|Allow Full Access"
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 60000
