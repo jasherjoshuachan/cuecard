@@ -48,6 +48,27 @@ test('scenes with the same words keep their own takes, and no take is used twice
   assert.deepEqual(clips(['Hi', 'Hi', 'Hi', 'Hi'], twins), ['1.mp4', undefined, '3.mp4', undefined]);
 });
 
+test('takes of a repeated line never swap when scenes are added or removed above them', () => {
+  const scene = (text: string, clip: string) => ({ text, clip, takes: 1 });
+  const hooks = [scene('Hook', 'open'), scene('X', 'x'), scene('Hook', 'close')];
+  assert.deepEqual(clips(['N1', 'N2', 'Hook', 'X', 'Hook'], hooks), [undefined, undefined, 'open', 'x', 'close']);
+  const added = [scene('N1', 'n1'), scene('N2', 'n2'), ...hooks];
+  assert.deepEqual(clips(['Hook', 'X', 'Hook'], added), ['open', 'x', 'close']);
+  const twins = [scene('Hi', 'first'), scene('Hi', 'second')];
+  assert.deepEqual(clips(['New', 'Hi', 'Hi'], twins), [undefined, 'first', 'second']);
+});
+
+test('a take never lands on a scene with other words', () => {
+  assert.deepEqual(clips(['X', 'Y']), [undefined, undefined]);
+  assert.deepEqual(clips(['A', 'X', 'Y']), ['A.mp4', undefined, undefined]);
+  assert.deepEqual(planScript(recorded, ['X', 'Y']).dropped, ['A.mp4', 'B.mp4', 'C.mp4']);
+});
+
+test('when one of two identical scenes goes, the recorded one stays', () => {
+  const twins = [{ text: 'Hi', takes: 0 }, { text: 'Hi', clip: 'take', takes: 1 }];
+  assert.deepEqual(planScript(twins, ['Hi']), { scenes: [twins[1]], dropped: [] });
+});
+
 test('clipName strips old full paths', () => {
   assert.equal(clipName('/var/mobile/Containers/Data/Application/X/Documents/cuecard/clips/s1.mp4'), 's1.mp4');
   assert.equal(clipName('s1.mp4'), 's1.mp4');
