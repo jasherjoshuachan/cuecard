@@ -1,0 +1,44 @@
+# Takes survive: closing the app during review, and adding a scene above a recorded one.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn: "Stop recording"
+- assertVisible: "Save this take"
+# Close the app before choosing: the same review is there on the next launch.
+- launchApp:
+    stopApp: true
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Save this take"
+- assertVisible: "Scene 1 of 2, 0 of 2 recorded"
+- tapOn: "Save this take"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 2 of 2, 1 of 2 recorded"
+# Once kept, a restart goes back to the camera with the take still recorded.
+- launchApp:
+    stopApp: true
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Start recording"
+- assertVisible: "Scene 2 of 2, 1 of 2 recorded"
+# A new first scene: no warning, and the take moves to scene 2 with its words.
+- tapOn: "Scripts"
+- tapOn: "Edit Launch video"
+- tapOn:
+    text: "Scene 1.*Hi I am Jasher.*"
+- eraseText: 150
+- inputText: "A brand new opening"
+- pressKey: Enter
+- pressKey: Enter
+- inputText: "Hi I am Jasher and this is the first scene of my launch video"
+- pressKey: Enter
+- pressKey: Enter
+- inputText: "Short second scene"
+- assertVisible: "3 scenes.*"
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 2 of 3, 1 of 3 recorded"
+- assertVisible: "Go to scene 2, recorded"
+- assertVisible: "Watch the saved take of scene 2"

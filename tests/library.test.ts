@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeScript, byRecent, duplicateScript, fromLegacy, normalize, removeScript, type Script, titleFor } from '../src/library.ts';
+import { activeScript, byRecent, duplicateScript, fromLegacy, normalize, removeScript, restoreWaiting, type Script, titleFor } from '../src/library.ts';
 
 const script = (id: string, updated: number, extra: Partial<Script> = {}): Script => ({
   id,
@@ -122,4 +122,24 @@ test('duplicateScript names an untitled copy after its first words', () => {
 test('duplicateScript with an unknown id changes nothing', () => {
   const lib = { active: 'a', scripts: [script('a', 1)], settings: {} };
   assert.equal(duplicateScript(lib, 'zz', 'b', 2), lib);
+});
+
+test('a take still waiting for Keep or Retake reopens on its own scene', () => {
+  const scenes = [{ text: 'x', takes: 0 }, { text: 'y', clip: 'old.mp4', takes: 1 }];
+  const waiting = { clip: 'new.mp4', script: 'b', scene: 1, duration: 4 };
+  const lib = { active: 'a', scripts: [script('a', 2), script('b', 1, { scenes })], settings: {}, waiting };
+  const back = restoreWaiting(lib, () => true);
+  assert.equal(back.active, 'b');
+  assert.equal(back.scripts[1].current, 1);
+  assert.deepEqual(back.waiting, waiting);
+
+  const forgets = (l: typeof lib, exists = true) => {
+    const out = restoreWaiting(l, () => exists);
+    assert.equal(out.waiting, undefined);
+    assert.equal(out.active, 'a');
+  };
+  forgets(lib, false); // the file is gone
+  forgets({ ...lib, waiting: { ...waiting, script: 'gone' } });
+  forgets({ ...lib, waiting: { ...waiting, scene: 9 } });
+  forgets({ ...lib, waiting: { ...waiting, clip: 'old.mp4' } }); // already kept
 });

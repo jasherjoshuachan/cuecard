@@ -17,6 +17,7 @@ scripts/e2e.sh e2e/05-countdown.yaml                                   # one flo
 | `04-volume-keys` | Volume keys start and stop recording only on the camera screen |
 | `05-countdown` | Countdown setting, cancel, Watch disabled while counting, volume keys through the countdown |
 | `06-export` | Every scene kept, then export of the clips and one joined video to Photos |
+| `07-takes-safe` | A take under review survives closing the app; adding a scene above a recorded one keeps its take |
 
 **On a real phone, read this first.** Each flow wipes Cuecard's data (every script and take on the
 phone, including takes never exported) and the run clears it again at the end. Flow 06 leaves 3 videos
