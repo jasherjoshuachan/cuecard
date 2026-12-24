@@ -567,6 +567,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         </View>
         {playUri ? null : hasScenes ? (
           <ScriptCard
+            // A new card per scene, so each one opens at its first line, not where the last one was scrolled to.
+            key={`${script?.id}-${current}`}
             index={current}
             total={scenes.length}
             text={scenes[current].text}

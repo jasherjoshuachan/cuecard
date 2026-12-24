@@ -1,5 +1,6 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { clampExposure, exposureLabel, exposureStep } from '../exposure';
 import { GUIDE_OPTIONS } from '../safeZones';
 import type { Settings } from '../store';
 import { colors, radius, scriptSize, space, type } from '../theme';
@@ -20,13 +21,14 @@ type Props = {
   onTextSize: (size: number) => void;
 };
 
+const STEP = exposureStep(Platform.OS);
+
 /** Every camera and reading setting in one sheet, so the main screen stays clear. */
 export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, maxFps, landscape, textSize, onTextSize }: Props) {
   const safe = useSafeAreaInsets();
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
   const step = (v: number) => {
-    if (!exposureRange) return;
-    onExposure(Math.min(exposureRange.max, Math.max(exposureRange.min, Math.round(v * 2) / 2)));
+    if (exposureRange) onExposure(clampExposure(v, exposureRange, STEP));
   };
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
@@ -60,12 +62,11 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
             ))}
           </Row>
           <Row label="Brightness" note={exposureRange ? undefined : 'Not adjustable on this camera'}>
-            <IconButton label="Darker" glyph="−" disabled={!exposureRange} onPress={() => step(exposure - 0.5)} />
-            <Text style={styles.value} accessibilityLabel={`Exposure ${exposure.toFixed(1)}`}>
-              {exposure > 0 ? '+' : ''}
-              {exposure.toFixed(1)}
+            <IconButton label="Darker" glyph="−" disabled={!exposureRange} onPress={() => step(exposure - STEP)} />
+            <Text style={styles.value} accessibilityLabel={`Exposure ${exposureLabel(exposure, STEP)}`}>
+              {exposureLabel(exposure, STEP)}
             </Text>
-            <IconButton label="Brighter" glyph="+" disabled={!exposureRange} onPress={() => step(exposure + 0.5)} />
+            <IconButton label="Brighter" glyph="+" disabled={!exposureRange} onPress={() => step(exposure + STEP)} />
             <Pill label="Reset" onPress={() => step(0)} />
           </Row>
           <Row label="Safe zones" note={landscape ? 'Landscape shows YouTube 16:9' : undefined}>
