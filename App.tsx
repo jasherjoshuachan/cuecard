@@ -214,7 +214,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   // When the current recording started, for the take's length.
   const startedAt = useRef(0);
-  const takeLength = () => ((leftAt.current || Date.now()) - startedAt.current) / 1000;
+  const takeLength = () => Math.max(0, (leftAt.current || Date.now()) - startedAt.current) / 1000;
   // A double tap or a bouncy remote, or a press while a start is in flight (recording is not true
   // yet), must not start a second recorder.
   const starting = useRef(false);
