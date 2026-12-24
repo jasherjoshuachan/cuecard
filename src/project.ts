@@ -50,3 +50,11 @@ export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dr
   const dropped = old.map((s) => s.clip).filter((c): c is string => !!c && !kept.has(c));
   return { scenes, dropped };
 }
+
+/** True when two texts differ only in spaces or line breaks, so a take of one still fits the other. */
+export const sameWords = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+
+/** Changes one scene's words and nothing else. Without `keepTake` the scene is unrecorded again. */
+export function editScene(scenes: Scene[], index: number, text: string, keepTake: boolean): Scene[] {
+  return scenes.map((s, i) => (i !== index ? s : keepTake ? { ...s, text } : { text, takes: 0 }));
+}

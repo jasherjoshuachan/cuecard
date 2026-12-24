@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clipName, planScript } from '../src/project.ts';
+import { clipName, editScene, planScript, sameWords } from '../src/project.ts';
 
 const old = [
   { text: 'One', clip: 'a.mp4', takes: 1 },
@@ -72,4 +72,23 @@ test('when one of two identical scenes goes, the recorded one stays', () => {
 test('clipName strips old full paths', () => {
   assert.equal(clipName('/var/mobile/Containers/Data/Application/X/Documents/cuecard/clips/s1.mp4'), 's1.mp4');
   assert.equal(clipName('s1.mp4'), 's1.mp4');
+});
+
+test('editing one scene in the card leaves every other scene alone', () => {
+  const kept = editScene(old, 1, 'Two, changed', true);
+  assert.deepEqual(kept, [old[0], { text: 'Two, changed', clip: 'b.mp4', takes: 2 }, old[2]]);
+  // The kept take now belongs to the new words, also when the whole script is edited later.
+  assert.deepEqual(planScript(kept, ['One', 'Two, changed', 'Three']), { scenes: kept, dropped: [] });
+  assert.deepEqual(editScene(old, 1, 'Two, changed', false), [old[0], { text: 'Two, changed', takes: 0 }, old[2]]);
+});
+
+test('editing a scene to the same words as another does not swap their takes', () => {
+  const twins = editScene(recorded, 2, 'A', true);
+  assert.deepEqual(twins.map((s) => s.clip), ['A.mp4', 'B.mp4', 'C.mp4']);
+  assert.deepEqual(clips(['A', 'B', 'A'], twins), ['A.mp4', 'B.mp4', 'C.mp4']);
+});
+
+test('only spacing changed means the same words', () => {
+  assert.equal(sameWords('One two', ' One\ntwo '), true);
+  assert.equal(sameWords('One two', 'One, two'), false);
 });

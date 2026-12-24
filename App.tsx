@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  type AlertButton,
   AppState,
   type AppStateStatus,
   type GestureResponderEvent,
@@ -37,6 +38,7 @@ import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Cont
 import { ExportSheet } from './src/components/ExportSheet';
 import { Guides } from './src/components/Guides';
 import { MicNotice } from './src/components/MicNotice';
+import { SceneEditor } from './src/components/SceneEditor';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
@@ -46,6 +48,7 @@ import { type ExportKind, saveClips } from './src/exporter';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
+import { editScene, sameWords } from './src/project';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
 import { startedInTime } from './src/startLimit';
@@ -182,6 +185,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const [exportSheet, setExportSheet] = useState(false);
   // 'edit' edits the open script, 'new' pastes a new one.
   const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
+  // The words of the current scene are being changed in the card.
+  const [editingScene, setEditingScene] = useState(false);
   const [recording, setRecordingState] = useState(false);
   // The same, readable from callbacks that captured an older render (alert buttons, the countdown).
   const isRecording = useRef(false);
@@ -400,7 +405,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     if (count === 0) {
       setCount(null);
       // Only start if the camera screen is still live and nothing else took over meanwhile.
-      if (!isRecording.current && appActive && !editor && !list && !handoff && !sheet && !exportSheet && !pending && !watching && busy === null) {
+      if (!isRecording.current && appActive && !editor && !editingScene && !list && !handoff && !sheet && !exportSheet && !pending && !watching && busy === null) {
         startRecording();
       }
       return;
@@ -491,6 +496,37 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove and use script', style: 'destructive', onPress: apply },
       ],
+    );
+  };
+
+  // The question below is showing: a second tap on Save must not ask twice.
+  const askingTake = useRef(false);
+  /** Saves the words typed in the card. A take of the old words is kept or removed, as the user says. */
+  const saveSceneWords = (text: string) => {
+    const { text: before, clip } = scenes[current];
+    const apply = (keepIt: boolean) => {
+      askingTake.current = false;
+      if (!keepIt) saver.discard(clip);
+      if (text !== before || !keepIt) update({ scenes: editScene(scenes, current, text, keepIt) });
+      setEditingScene(false);
+    };
+    if (!clip || sameWords(text, before)) return apply(true);
+    if (askingTake.current) return;
+    askingTake.current = true;
+    const stay = () => {
+      askingTake.current = false;
+    };
+    const buttons: AlertButton[] = [
+      { text: 'Keep take', isPreferred: true, onPress: () => apply(true) },
+      { text: 'Remove take', style: 'destructive', onPress: () => apply(false) },
+      { text: 'Cancel', style: 'cancel', onPress: stay },
+    ];
+    Alert.alert(
+      `Scene ${current + 1} already has a take`,
+      'You changed its words. Keep the take you recorded, or remove it and record again?',
+      // Android lines them up from the left and expects the main choice last.
+      Platform.OS === 'android' ? buttons.reverse() : buttons,
+      { cancelable: true, onDismiss: stay },
     );
   };
 
@@ -592,13 +628,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
   useCaptureButtons(
-    appActive && !editor && !list && !handoff && !sheet && !exportSheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    appActive && !editor && !editingScene && !list && !handoff && !sheet && !exportSheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
     () => (recording ? stopRecording() : beginRecording()),
   );
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
-  const locked = arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
+  const locked = editingScene || arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
   const readSec = readingSeconds(scenes[current]?.text ?? '');
   const takeSec = currentClip ? scenes[current]?.duration : undefined;
@@ -606,7 +642,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
   const cardWidth = Math.min(frame.width - space(4), landscape ? frame.width * 0.6 : 560);
-  const showMicNotice = micOff && !recording && !playUri;
+  const showMicNotice = micOff && !recording && !playUri && !editingScene;
   const mm = Math.floor(elapsed / 60);
   const ss = Math.floor(elapsed % 60)
     .toString()
@@ -672,7 +708,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       {/* Top: scene header and the cue card, right under the lens. */}
       <View
         style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}
-        onLayout={(e) => setClearTop(e.nativeEvent.layout.height)}
+        // The face band stays put while the card is taller for typing.
+        onLayout={(e) => !editingScene && setClearTop(e.nativeEvent.layout.height)}
       >
         {/* A soft dark fade behind the status bar and header, so they read over a bright picture. */}
         <View pointerEvents="none" style={[styles.headerFade, { height: safe.top + space(0.5) + touch + space(2) }]} />
@@ -699,10 +736,20 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           </View>
           <View style={styles.headerRight}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={() => setExportSheet(true)} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={editingScene || arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
           </View>
         </View>
-        {playUri ? null : hasScenes ? (
+        {playUri ? null : hasScenes && editingScene ? (
+          <SceneEditor
+            scene={current}
+            initial={scenes[current].text}
+            size={script?.textSize ?? scriptSize.default}
+            width={cardWidth}
+            floor={clearBottom}
+            onCancel={() => setEditingScene(false)}
+            onSave={saveSceneWords}
+          />
+        ) : hasScenes ? (
           <ScriptCard
             // A new card per scene, so each one opens at its first line, not where the last one was scrolled to.
             key={`${script?.id}-${current}`}
@@ -714,6 +761,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             width={cardWidth}
             // A landscape phone is short: a full card plus the notice would run into the controls.
             lines={landscape && showMicNotice ? 2 : 4}
+            // A tap in the same moment as the record button must not cover a take that is starting.
+            onEdit={() => !starting.current && !isRecording.current && !askingStorage.current && setEditingScene(true)}
+            disabled={locked}
           />
         ) : (
           <Pressable
@@ -802,7 +852,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             <RecordButton
               recording={recording}
               counting={count !== null}
-              disabled={!hasScenes || !device || busy !== null || handoff !== null}
+              disabled={!hasScenes || !device || (editingScene && !recording) || busy !== null || handoff !== null}
               onPress={recording ? stopRecording : beginRecording}
             />
             <View style={[styles.side, { justifyContent: 'flex-end' }]}>
@@ -810,14 +860,14 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
                 <IconButton
                   label={`Watch the saved take of scene ${current + 1}`}
                   glyph="▶︎"
-                  disabled={arming || busy !== null || count !== null}
+                  disabled={editingScene || arming || busy !== null || count !== null}
                   onPress={() => setWatching(currentClip)}
                 />
               )}
               <IconButton
                 label={position === 'front' ? 'Use back camera' : 'Use front camera'}
                 glyph="⟲"
-                disabled={arming || recording || count !== null}
+                disabled={editingScene || arming || recording || count !== null}
                 onPress={() => setPosition(position === 'front' ? 'back' : 'front')}
               />
             </View>

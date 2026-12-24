@@ -1,0 +1,62 @@
+# Changing one scene's words in the card: Cancel, Save, an empty card, volume keys while typing, and the
+# question when the scene already has a take (Cancel, Keep take, Remove take).
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+# Cancel leaves the words alone. Everything else is locked while typing.
+- tapOn: "Scene 1 of 2\\. Hi I am Jasher.*"
+- assertVisible: "Save words"
+- inputText: " with more"
+- assertVisible:
+    text: "Next scene"
+    enabled: false
+- pressKey: Volume Up
+- assertNotVisible: "Stop recording"
+- runFlow: helpers/wait-panel.yaml
+- tapOn: "Cancel editing"
+- assertVisible: "Scene 1 of 2\\. Hi I am Jasher and this is the first scene of my launch video"
+# No take yet: Save changes the words without a question.
+- tapOn: "Scene 1 of 2\\. Hi I am Jasher.*"
+- eraseText: 80
+- assertVisible:
+    text: "Save words"
+    enabled: false
+- inputText: "Fresh first line"
+- tapOn: "Save words"
+- assertVisible: "Scene 1 of 2\\. Fresh first line"
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 2 of 2, 1 of 2 recorded"
+- tapOn: "Previous scene"
+# Same words saved again: no question.
+- tapOn: "Scene 1 of 2\\. Fresh first line"
+- tapOn: "Save words"
+- assertVisible: "Watch the saved take of scene 1"
+# Changed words: Cancel goes back to typing, with the new words still there.
+- tapOn: "Scene 1 of 2\\. Fresh first line"
+- inputText: " again"
+- tapOn: "Save words"
+- assertVisible: "Scene 1 already has a take"
+- tapOn: "CANCEL|Cancel"
+- assertVisible: "Fresh first line again"
+- tapOn: "Save words"
+- tapOn: "KEEP TAKE|Keep take"
+- assertVisible: "Scene 1 of 2\\. Fresh first line again"
+- assertVisible: "Watch the saved take of scene 1"
+# The kept take now belongs to the new words: editing the whole script does not drop it.
+- tapOn: "Scripts"
+- tapOn: "Edit Launch video"
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 1 of 2, 1 of 2 recorded"
+# Remove take: the scene is unrecorded, also after a restart.
+- tapOn: "Scene 1 of 2\\. Fresh first line again"
+- inputText: " today"
+- tapOn: "Save words"
+- tapOn: "REMOVE TAKE|Remove take"
+- assertVisible: "Scene 1 of 2\\. Fresh first line again today"
+- assertVisible: "Scene 1 of 2, 0 of 2 recorded"
+- launchApp:
+    stopApp: true
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 1 of 2\\. Fresh first line again today"
+- assertVisible: "Scene 1 of 2, 0 of 2 recorded"
