@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalize, type Script } from '../src/library.ts';
-import { fitLook, type Look, lookToApply, shouldTakeLook, validLook } from '../src/look.ts';
+import { brighten, fitLook, type Look, lookToApply, shouldTakeLook, validLook } from '../src/look.ts';
 
 const back: Look = { camera: 'back', duration: 0.0164, iso: 2304, gains: { redGain: 2.08, greenGain: 2.42, blueGain: 1 }, lens: 0.533 };
 const all = { exposure: true, whiteBalance: true, focus: true };
@@ -56,4 +56,18 @@ test('a saved look is pulled inside what the camera accepts now', () => {
   assert.equal(dim.duration, 1 / 60);
   assert.equal(Math.round(dim.iso), 800, 'half the time, twice the ISO: same brightness');
   assert.deepEqual(fitLook(back, { minDuration: 0.0001, maxDuration: 0.04, minISO: 25, maxISO: 3000, maxGain: 4 }), back);
+});
+
+test('the brightness buttons change a locked look: a stop doubles or halves the ISO', () => {
+  assert.equal(brighten(back, 1).iso, back.iso * 2);
+  assert.ok(Math.abs(brighten(back, -0.5).iso - back.iso / Math.SQRT2) < 1e-9);
+  assert.equal(brighten(back, 0), back);
+  assert.equal(brighten(back, 1).duration, back.duration);
+});
+
+test('past the highest ISO, a longer exposure makes up the rest where the frame allows it', () => {
+  const r = { minDuration: 0.0001, maxDuration: 1 / 30, minISO: 25, maxISO: 2304, maxGain: 4 };
+  const fitted = fitLook({ ...back, duration: 1 / 120, iso: 4608 }, r);
+  assert.equal(fitted.iso, 2304);
+  assert.ok(Math.abs(fitted.duration - 1 / 60) < 1e-9, `duration ${fitted.duration}`);
 });

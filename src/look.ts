@@ -56,13 +56,23 @@ const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, 
  */
 export function fitLook(look: Look, r: LookRange): Look {
   const gain = (g: number) => within(g, 1, r.maxGain);
-  const duration = within(look.duration, r.minDuration, r.maxDuration);
-  // Brightness is exposure time times ISO: a shorter time gets a higher ISO to make up for it.
-  const iso = within(look.iso * (look.duration / duration), r.minISO, r.maxISO);
+  // Brightness is exposure time times ISO: when one has to give, the other makes up for it as far as it can.
+  const light = look.duration * look.iso;
+  const iso = within(light / within(look.duration, r.minDuration, r.maxDuration), r.minISO, r.maxISO);
+  const duration = within(light / iso, r.minDuration, r.maxDuration);
   return {
     ...look,
     duration,
     iso,
     gains: { redGain: gain(look.gains.redGain), greenGain: gain(look.gains.greenGain), blueGain: gain(look.gains.blueGain) },
   };
+}
+
+/**
+ * A locked look made brighter or darker by `stops` (iPhone exposure bias is in stops). A locked camera
+ * ignores exposure bias, so the brightness buttons change the look itself: each stop doubles or halves
+ * the ISO. fitLook keeps it inside what the camera accepts when it is applied.
+ */
+export function brighten(look: Look, stops: number): Look {
+  return stops === 0 ? look : { ...look, iso: look.iso * 2 ** stops };
 }
