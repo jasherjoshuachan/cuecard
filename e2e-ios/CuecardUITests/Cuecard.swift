@@ -48,8 +48,8 @@ class CuecardTestCase: XCTestCase {
     see("Scene 1 of 2, 0 of 2 recorded", timeout: 10)
   }
 
-  /// Records about 2.5 s with the on-screen button and leaves the take under review.
-  func recordTake() {
+  /// Taps Start recording and waits about 2.5 s into the take.
+  func startTake() {
     tap("Start recording")
     var started = button("Stop recording").waitForExistence(timeout: 4)
     if !started {
@@ -70,6 +70,11 @@ class CuecardTestCase: XCTestCase {
       return XCTFail("recording did not start. On screen:\n\(app.debugDescription)")
     }
     Thread.sleep(forTimeInterval: 2.5)
+  }
+
+  /// Records about 2.5 s with the on-screen button and leaves the take under review.
+  func recordTake() {
+    startTake()
     tap("Stop recording")
     XCTAssertTrue(button("Save this take").waitForExistence(timeout: 8))
   }

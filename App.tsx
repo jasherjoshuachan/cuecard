@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  type AppStateStatus,
   type GestureResponderEvent,
   Linking,
   Platform,
@@ -38,6 +39,7 @@ import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
+import { exportClips } from './src/exporter';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
@@ -45,6 +47,7 @@ import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
 import { lowStorageWarning } from './src/storage';
 import {
+  clearExports,
   clipUri,
   deleteClip,
   deletePath,
@@ -147,9 +150,17 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     device?.supportsExposureBias ? { min: device.minExposureBias, max: device.maxExposureBias } : null;
   const maxFps = device ? Math.max(0, ...device.supportedFPSRanges.map((r) => r.max)) : 60;
 
-  const [appActive, setAppActive] = useState(true);
+  const [appState, setAppState] = useState<AppStateStatus>('active');
+  // When the app left the screen during a take, or 0. iPhone reports the finished file only once the app is
+  // back, so the time away must not count as part of the take.
+  const leftAt = useRef(0);
+  const appActive = appState === 'active';
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
+    const sub = AppState.addEventListener('change', (next) => {
+      // Noted here, not in an effect, which may not run until the app is back.
+      if (next === 'background') leftAt.current = Date.now();
+      setAppState(next);
+    });
     return () => sub.remove();
   }, []);
   // Back from freeing up space: try a failed save again.
@@ -184,6 +195,9 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   });
   const [busy, setBusy] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
+  // iPhone: Control Center, notifications and some system alerts make the app 'inactive' while it is still
+  // on screen. That must not end a take; only leaving the app does.
+  const cameraOn = appActive || (recording && appState === 'inactive');
   const camera = useRef<CameraRef>(null);
   // The camera forgets zoom and brightness when it pauses (editor, playback, app in background) on Android,
   // and the props don't change, so nothing re-sends them. Re-apply them every time it starts.
@@ -225,6 +239,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   // When the current recording started, for the take's length.
   const startedAt = useRef(0);
+  const takeLength = () => Math.max(0, (leftAt.current || Date.now()) - startedAt.current) / 1000;
   // A double tap or a bouncy remote, or a press while a start is in flight (recording is not true
   // yet), must not start a second recorder.
   const starting = useRef(false);
@@ -245,7 +260,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   /** Puts a finished take up for review, stored first so closing the app does not lose it. */
   const review = (path: string, scene: number) => {
-    const duration = (Date.now() - startedAt.current) / 1000;
+    const duration = takeLength();
     setStarting(false);
     setRecording(false);
     try {
@@ -270,6 +285,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       const scene = current;
       // Set before the await too, in case the recorder reports an error before it returns.
       startedAt.current = Date.now();
+      leftAt.current = 0;
       await rec.startRecording(
         (path) => review(path, scene),
         (e) => {
@@ -439,8 +455,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     setLib(next);
   };
 
+  // Clips a failed export already put in Photos, so trying again does not add them twice.
+  const exported = useRef(new Set<string>());
+  // Joined videos left behind when the app was closed during an export.
+  useEffect(clearExports, []);
   const doExport = async () => {
-    const recorded = scenes.filter((s) => s.clip);
+    const clips = scenes.map((s) => s.clip).filter((c): c is string => !!c);
     const perm = await requestPermissionsAsync(true);
     if (!perm.granted) {
       Alert.alert('Photos access needed', 'Allow Cuecard to add to Photos in Settings.', [
@@ -451,24 +471,27 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     }
     try {
       setBusy('Saving clips…');
-      for (const s of recorded) await Asset.create(clipUri(s.clip!));
-      if (recorded.length > 1) {
-        setBusy('Joining scenes…');
-        const joined = await ClipJoiner.join(
-          recorded.map((s) => clipUri(s.clip!)),
-          joinedOutputUri(),
-        );
-        await Asset.create(joined);
-        deletePath(joined);
-      }
+      await exportClips(clips, exported.current, {
+        saveClip: (c) => Asset.create(clipUri(c)),
+        join: (cs) => {
+          setBusy('Joining scenes…');
+          return ClipJoiner.join(cs.map(clipUri), joinedOutputUri());
+        },
+        saveJoined: (uri) => Asset.create(uri),
+      });
       setBusy(null);
       Alert.alert(
         'Saved to Photos',
-        recorded.length > 1 ? `${recorded.length} clips and one joined video.` : '1 clip.',
+        clips.length > 1 ? `${clips.length} clips and one joined video.` : '1 clip.',
       );
     } catch (e) {
       setBusy(null);
-      Alert.alert('Export failed', `${(e as Error).message}\n\nYour clips are still here. Try again.`);
+      const left = clips.every((c) => exported.current.has(c))
+        ? 'Your clips are in Photos. Only the joined video is missing. Try again.'
+        : 'Your clips are still here. Try again.';
+      Alert.alert('Export failed', `${(e as Error).message}\n\n${left}`);
+    } finally {
+      clearExports();
     }
   };
 
@@ -539,7 +562,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             if (canExpose) c?.setExposureBias(x).catch(() => {});
           }}
           style={StyleSheet.absoluteFill}
-          isActive={appActive && !editor && !list && !handoff && !playUri}
+          isActive={cameraOn && !editor && !list && !handoff && !playUri}
           device={device}
           outputs={[videoOutput]}
           constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
