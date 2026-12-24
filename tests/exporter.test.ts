@@ -53,3 +53,14 @@ test('a take recorded again after a failure is saved, and a later export saves e
   await exportClips(['a', 'b2'], saved, io);
   assert.deepEqual(photos.slice(4), ['a', 'b2', 'a+b2']);
 });
+
+test("another script's export does not forget what a failed one already saved", async () => {
+  const { photos, fail, io } = setup();
+  const saved = new Set<string>();
+  fail.join = true;
+  await assert.rejects(exportClips(['a', 'b'], saved, io));
+  fail.join = false;
+  await exportClips(['c'], saved, io);
+  await exportClips(['a', 'b'], saved, io);
+  assert.deepEqual(photos, ['a', 'b', 'c', 'a+b']);
+});

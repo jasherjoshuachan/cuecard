@@ -3,7 +3,7 @@
 /**
  * Saves every clip, then one joined video when there is more than one clip.
  * `saved` lists the clips an earlier, failed try already put in Photos, so trying again adds no copies.
- * It is emptied when an export finishes: exporting again on purpose saves everything again.
+ * A finished export takes its own clips off it: exporting again on purpose saves everything again.
  */
 export async function exportClips(
   clips: string[],
@@ -16,5 +16,5 @@ export async function exportClips(
     saved.add(clip);
   }
   if (clips.length > 1) await io.saveJoined(await io.join(clips));
-  saved.clear();
+  clips.forEach((clip) => saved.delete(clip));
 }

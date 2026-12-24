@@ -10,7 +10,10 @@ final class FocusTests: CuecardTestCase {
     corner.press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.6)))
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
     Thread.sleep(forTimeInterval: 2)
-    add(XCTAttachment(screenshot: XCUIScreen.main.screenshot()))
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.lifetime = .keepAlways
+    add(shot)
+    XCTAssertFalse(button("Stop recording").isHittable, "Control Center did not open")
     // Swipe up from the bottom edge closes it.
     springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
       .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
@@ -25,12 +28,16 @@ final class FocusTests: CuecardTestCase {
     startFresh()
     startTake()
     XCUIDevice.shared.press(.home)
-    Thread.sleep(forTimeInterval: 3)
+    // Longer than the take, so time away counted as take would show in its length.
+    Thread.sleep(forTimeInterval: 20)
     app.activate()
     let alert = app.alerts.firstMatch
     if alert.waitForExistence(timeout: 4) { alert.buttons.firstMatch.tap() }
     XCTAssertTrue(button("Save this take").waitForExistence(timeout: 8), "the take was lost")
     tap("Save this take")
     see("Scene 2 of 2, 1 of 2 recorded")
+    tap("Previous scene")
+    let length = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*take 0:0[0-9]")).firstMatch
+    XCTAssertTrue(length.waitForExistence(timeout: 8), "the time away was counted as part of the take")
   }
 }

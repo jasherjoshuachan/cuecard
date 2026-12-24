@@ -138,9 +138,16 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const maxFps = device ? Math.max(0, ...device.supportedFPSRanges.map((r) => r.max)) : 60;
 
   const [appState, setAppState] = useState<AppStateStatus>('active');
+  // When the app left the screen during a take, or 0. iPhone reports the finished file only once the app is
+  // back, so the time away must not count as part of the take.
+  const leftAt = useRef(0);
   const appActive = appState === 'active';
   useEffect(() => {
-    const sub = AppState.addEventListener('change', setAppState);
+    const sub = AppState.addEventListener('change', (next) => {
+      // Noted here, not in an effect, which may not run until the app is back.
+      if (next === 'background') leftAt.current = Date.now();
+      setAppState(next);
+    });
     return () => sub.remove();
   }, []);
 
@@ -207,6 +214,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   // When the current recording started, for the take's length.
   const startedAt = useRef(0);
+  const takeLength = () => ((leftAt.current || Date.now()) - startedAt.current) / 1000;
   // A double tap or a bouncy remote, or a press while a start is in flight (recording is not true
   // yet), must not start a second recorder.
   const starting = useRef(false);
@@ -230,17 +238,18 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       const scene = current;
       // Set before the await too, in case the recorder reports an error before it returns.
       startedAt.current = Date.now();
+      leftAt.current = 0;
       await rec.startRecording(
         (path) => {
           setRecording(false);
-          setPending({ path, scene, duration: (Date.now() - startedAt.current) / 1000 });
+          setPending({ path, scene, duration: takeLength() });
         },
         (e) => {
           setRecording(false);
           // A full disk or interruption arrives as an error: keep whatever was captured.
           const path = rec.filePath;
           if (hasFootage(path)) {
-            setPending({ path, scene, duration: (Date.now() - startedAt.current) / 1000 });
+            setPending({ path, scene, duration: takeLength() });
             Alert.alert('Recording stopped early', `${e.message}\n\nWhat was captured is kept. Keep it or retake.`);
           } else if (!userStopped.current) {
             Alert.alert('Recording stopped', e.message);
