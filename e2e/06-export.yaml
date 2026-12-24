@@ -1,21 +1,46 @@
-# Record every scene, then export: the clips plus one joined video go to Photos.
+# Save to Photos: each choice saves what it says. Leaves 4 videos in Photos.
 appId: io.github.jasherjoshuachan.cuecard
 ---
 - runFlow: helpers/fresh.yaml
 - runFlow: helpers/keep-take.yaml
 - assertVisible: "Scene 2 of 2(, .*)?"
+# One scene recorded: the sheet says which one is left out, and the open scene has nothing to save.
+- tapOn: "Export to Photos"
+- assertVisible: "1 of 2 scenes is recorded. Scene 2 is left out."
+- assertVisible: "This scene only. Scene 2 has no take yet"
+- tapOn: "This scene only. Scene 2 has no take yet"
+- assertVisible: "Save to Photos"
+- tapOn: "Cancel"
+- assertNotVisible: "Save to Photos"
 - runFlow: helpers/keep-take.yaml
 # The "All 2 scenes saved" toast can fade before this runs; the dots show it for good.
 - assertVisible: "Go to scene 1, recorded"
 - assertVisible: "Go to scene 2, recorded"
 - tapOn: "Export to Photos"
+- assertNotVisible: ".*left out.*"
+- tapOn: "Full video. All 2 scenes as one video"
 - runFlow:
     when:
       visible: "Allow|Allow Full Access"
     commands:
       - tapOn: "Allow|Allow Full Access"
+# A busy computer makes the emulator slow to join the scenes.
+- extendedWaitUntil:
+    visible: "Saved to Photos"
+    timeout: 240000
+- assertVisible: "The full video, 2 scenes."
+- tapOn: "OK"
+- tapOn: "Export to Photos"
+- tapOn: "This scene only. Scene 2"
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 60000
-- assertVisible: "2 clips and one joined video."
+- assertVisible: "Scene 2."
+- tapOn: "OK"
+- tapOn: "Export to Photos"
+- tapOn: "Separate clips. 2 clips, one per scene"
+- extendedWaitUntil:
+    visible: "Saved to Photos"
+    timeout: 60000
+- assertVisible: "2 separate clips."
 - tapOn: "OK"

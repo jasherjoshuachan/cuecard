@@ -33,7 +33,7 @@ CUECARD_TEAM=<your Apple team ID> scripts/e2e-ios.sh <device-udid>
   free space that the app's low-storage warning doesn't appear (4K at 60 fps is the default). Either one
   stops a test at its first recording; the failure prints what was on screen.
 - The last run's test clips stay in `cuecard-uitest` until the next run empties it.
-- `ExportTests` adds two short clips and one joined video to the phone's Photos each run. Delete them from
+- `ExportTests` adds two short clips and one full video to the phone's Photos each run. Delete them from
   Recents afterwards.
 - With a free Apple team the test runner is rebuilt every run, but Xcode reuses its signing profile until
   that profile expires (7 days after it was made); the next run then asks for a new one

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Record every scene, then export (like e2e/06-export.yaml). Each run adds two short clips and one joined
+/// Record every scene, then export (like e2e/06-export.yaml). Each run adds two short clips and one full
 /// video to the phone's Photos library: delete them from Recents afterwards.
 final class ExportTests: CuecardTestCase {
   func testExportToPhotos() {
@@ -11,12 +11,18 @@ final class ExportTests: CuecardTestCase {
     see("Go to scene 1, recorded")
     see("Go to scene 2, recorded")
     tap("Export to Photos")
+    tap("Full video. All 2 scenes as one video")
     for label in ["Allow Full Access", "Allow"] where springboard.buttons[label].waitForExistence(timeout: 3) {
       springboard.buttons[label].tap()
       break
     }
     see("Saved to Photos", timeout: 90)
-    see("2 clips and one joined video.")
+    see("The full video, 2 scenes.")
+    tap("OK")
+    tap("Export to Photos")
+    tap("Separate clips. 2 clips, one per scene")
+    see("Saved to Photos", timeout: 90)
+    see("2 separate clips.")
     tap("OK")
   }
 }

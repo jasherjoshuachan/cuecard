@@ -4,8 +4,8 @@ A free, open-source camera for reading a script one scene at a time.
 
 Paste a script. Cuecard splits it into scenes and shows one scene's words right under the lens.
 Read it out loud as many times as you like (nothing records yet), tap record when you're ready,
-then keep it, retake it, or move to the next scene. At the end you get one clip per scene and one
-joined video in your camera roll.
+then keep it, retake it, or move to the next scene. At the end, save the full video,
+one scene, or a separate clip per scene to your camera roll.
 
 No account, no cloud, no AI, no ads. Everything stays on your phone.
 
@@ -17,7 +17,7 @@ No account, no cloud, no AI, no ads. Everything stays on your phone.
 - Safe-zone guides for Reels, TikTok, Shorts and LinkedIn (or all at once), YouTube in landscape
 - Face band guide, adjustable text size, mirrored text for teleprompter glass
 - Portrait and landscape
-- Exports each scene plus one joined video to Photos / Gallery
+- Saves to Photos / Gallery what you pick: the full video, one scene, or a separate clip per scene
 
 Splitting rules: a line like `Scene 1` (or `scene 2:`) starts a scene. With no such lines, blank
 lines split the scenes.

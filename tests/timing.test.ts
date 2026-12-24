@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDuration, keptSeconds, readingSeconds, scriptReadingSeconds, wordCount } from '../src/timing.ts';
+import { clock, formatDuration, keptSeconds, readingSeconds, scriptReadingSeconds, wordCount } from '../src/timing.ts';
 
 test('wordCount ignores extra spaces and line breaks', () => {
   assert.equal(wordCount('  Hello   there\nfriend  '), 3);
@@ -40,4 +40,11 @@ test('formatDuration uses seconds under a minute, m:ss above', () => {
   assert.equal(formatDuration(65), '1:05');
   assert.equal(formatDuration(3600), '60:00');
   assert.equal(formatDuration(-3), '0 s');
+});
+
+test('clock is always minutes and seconds, rounded', () => {
+  assert.equal(clock(0), '0:00');
+  assert.equal(clock(7.6), '0:08');
+  assert.equal(clock(59.6), '1:00');
+  assert.equal(clock(65), '1:05');
 });

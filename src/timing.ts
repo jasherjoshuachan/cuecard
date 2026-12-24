@@ -20,9 +20,14 @@ export const scriptReadingSeconds = (scenes: Pick<Scene, 'text'>[]) =>
 export const keptSeconds = (scenes: Pick<Scene, 'clip' | 'duration'>[]) =>
   scenes.reduce((sum, s) => sum + (s.clip && s.duration ? s.duration : 0), 0);
 
+/** "0:08", "1:05": minutes and seconds, for a column of lengths. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+}
+
 /** "8 s" under a minute, "1:05" from a minute up. Rounds to whole seconds. */
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s} s`;
-  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+  return s < 60 ? `${s} s` : clock(s);
 }

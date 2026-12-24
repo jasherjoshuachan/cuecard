@@ -35,7 +35,7 @@ Approved by Jasher, 23 Dec 2026. Values marked (assumed) were not asked for dire
 | Face band | Toggleable guide band where the face should sit |
 | Safe zones | Toggleable. Pick one platform or "All" (section 4 table) |
 | Orientation | Portrait and landscape. Rotating re-lays the card, guides and buttons |
-| Output | One clip per scene plus one joined video, saved to Photos / Gallery |
+| Output | Saved to Photos / Gallery, picked each time: the full video (every take joined), this scene only, or separate clips (one per scene) |
 | Not in v1 | Accounts, cloud, AI, captions, effects, music, in-app editor, mic picker |
 
 ## 2. Direction (one sentence)
@@ -87,6 +87,7 @@ Source: `~/.agents/skills/video-craft/scripts/safe_zones.py`, estimates as of Au
 
 - Main screen holds exactly: top bar (scene header, arrows, settings gear), script card, preview with guides, bottom bar (zoom chips, record, flip), scene dots. Nothing else, except the microphone notice below.
 - Microphone notice (approved by Jasher 24 Dec 2026, option B of three mocks, approval `mic-notice-b-2026-12-24`): while the microphone is not allowed, a card under the script card with "Microphone is off" (header size, warning yellow), "Takes will have no sound." (label size) and an Open Settings pill. Hidden while recording or watching a take. In landscape, while the notice is up, the script card shows 2 lines and the reading time is hidden, so nothing touches.
+- Save to Photos sheet (approved by Jasher 24 Dec 2026, option A of three mocks, approval `export-choice-a-2026-12-24`; he left the wording to us): ⤓ opens a sheet with three rows, Full video, This scene only and Separate clips, each with its length. A tap saves. A grey line on top says which scenes have no take (named up to four, then counted). No "both" row: tap ⤓ twice.
 - Settings note (approved the same day, approval `capture-note-2026-12-24`): one grey line under Resolution or Frame rate, only when the camera records less than picked, for example "This camera records 1080p".
 - Script card: max 4 lines visible at 22px.
 - Settings sheet fields: 7 (resolution, fps, exposure, safe-zone guide, face band, text size, mirror text).
@@ -118,7 +119,7 @@ Source: `~/.agents/skills/video-craft/scripts/safe_zones.py`, estimates as of Au
 - [ ] Squint test: the script card and record button read first
 - [ ] Greyscale test: the recorded / empty scene dots still read apart
 - [ ] Runs on a real iPhone and a real Android phone, portrait and landscape
-- [ ] Records 8 scenes from the sample script, retakes one, exports 8 clips plus one joined video, all playable in Photos / Gallery
+- [ ] Records 8 scenes from the sample script, retakes one, saves the full video and the 8 separate clips, all playable in Photos / Gallery
 - [ ] Script is not in the saved video
 - [ ] 4K60 recorded on a phone that supports it; fallback is shown when it doesn't
 - [ ] Safe-zone lines match the inset table at both aspects
