@@ -1,6 +1,8 @@
+import type { Trim } from './trim';
+
 /** `clip` is a file name inside the clips folder, never a full path: iOS can move the app folder. */
-/** `duration` is the kept take's length in seconds, from the recording timer. */
-export type Scene = { text: string; clip?: string; takes: number; duration?: number };
+/** `duration` is the kept take's full length in seconds, from the recording timer; `trim` is the part to use. */
+export type Scene = { text: string; clip?: string; takes: number; duration?: number; trim?: Trim };
 
 /** Older saves stored a full path; keep only the file name. */
 export const clipName = (stored: string) => stored.split('/').pop() ?? stored;

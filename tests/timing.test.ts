@@ -21,6 +21,10 @@ test('scriptReadingSeconds adds the scenes', () => {
   assert.equal(scriptReadingSeconds([]), 0);
 });
 
+test('keptSeconds counts a trimmed take as trimmed', () => {
+  assert.equal(keptSeconds([{ clip: 'a.mp4', duration: 7.4, trim: { start: 1, end: 6 } }, { clip: 'b.mp4', duration: 3 }]), 8);
+});
+
 test('keptSeconds counts only scenes with a kept clip and a length', () => {
   assert.equal(
     keptSeconds([

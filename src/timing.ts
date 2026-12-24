@@ -1,5 +1,6 @@
 // Reading-time estimates and take lengths. Pure logic, no expo imports, so it can be unit tested.
 import type { Scene } from './project';
+import { takeSeconds } from './trim.ts'; // with .ts, so Node can run the tests
 
 /** Comfortable on-camera reading pace, words per second (about 150 words a minute). */
 export const WORDS_PER_SECOND = 2.5;
@@ -16,9 +17,9 @@ export function readingSeconds(text: string): number {
 export const scriptReadingSeconds = (scenes: Pick<Scene, 'text'>[]) =>
   scenes.reduce((sum, s) => sum + readingSeconds(s.text), 0);
 
-/** Total length of the kept takes, in seconds. Scenes without a clip or a stored length count as 0. */
-export const keptSeconds = (scenes: Pick<Scene, 'clip' | 'duration'>[]) =>
-  scenes.reduce((sum, s) => sum + (s.clip && s.duration ? s.duration : 0), 0);
+/** Total length of the kept takes as trimmed, in seconds. Scenes without a clip or a stored length count as 0. */
+export const keptSeconds = (scenes: Pick<Scene, 'clip' | 'duration' | 'trim'>[]) =>
+  scenes.reduce((sum, s) => sum + ((s.clip && takeSeconds(s)) || 0), 0);
 
 /** "0:08", "1:05": minutes and seconds, for a column of lengths. */
 export function clock(seconds: number): string {

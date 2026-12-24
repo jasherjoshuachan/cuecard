@@ -1,5 +1,6 @@
 // Saved scripts. Pure logic, kept free of expo imports so it can be unit tested.
 import type { Scene } from './project';
+import type { Trim } from './trim';
 
 /** One saved script with its own scenes, takes, place and text size. */
 export type Script = {
@@ -12,7 +13,7 @@ export type Script = {
 };
 
 /** A finished take the user has not kept or retaken yet. `clip` is a file name in the clips folder. */
-export type Waiting = { clip: string; script: string; scene: number; duration: number };
+export type Waiting = { clip: string; script: string; scene: number; duration: number; trim?: Trim };
 
 export type Library<S> = { active: string; scripts: Script[]; settings: S; waiting?: Waiting };
 

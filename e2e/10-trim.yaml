@@ -1,0 +1,65 @@
+# Trim a take: Cancel changes nothing, Save plays and counts only the kept part, and it can be undone.
+# Leaves 1 video in Photos.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- runFlow: helpers/fresh.yaml
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn: "Stop recording"
+# Before Keep: Cancel leaves the take whole.
+- tapOn: "Trim this take"
+- extendedWaitUntil:
+    visible: "0:0[1-9].[0-9] of 0:0[1-9].[0-9]"
+    timeout: 5000
+- assertNotVisible: "Save this take"
+# Android adds the seconds to the label. Dragged as far as it goes: half a second is always kept.
+- swipe:
+    from: "Start of the take.*"
+    direction: RIGHT
+- assertVisible: "0:00.5 of .*"
+- tapOn: "Cancel trimming"
+- assertVisible: "Save this take"
+- tapOn: "Trim this take"
+- assertNotVisible: "0:00.5 of .*"
+- swipe:
+    from: "End of the take.*"
+    direction: LEFT
+- assertVisible: "0:00.5 of .*"
+- tapOn: "Save trim"
+# Closing the app keeps the trim of a take not kept yet.
+- stopApp
+- launchApp:
+    stopApp: false
+- tapOn: "Trim this take"
+- assertVisible: "0:00.5 of .*"
+# Android: Back leaves the trim, not the app.
+- back
+- tapOn: "Save this take"
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Previous scene"
+- assertVisible: ".*to read · take 1 s"
+- tapOn: "Export to Photos"
+- assertVisible: "0:01"
+- tapOn: "This scene only. Scene 1"
+- runFlow:
+    when:
+      visible: "Allow|Allow Full Access"
+    commands:
+      - tapOn: "Allow|Allow Full Access"
+- extendedWaitUntil:
+    visible: "Saved to Photos"
+    timeout: 240000
+- tapOn: "OK"
+# A kept take: the whole take is still there, so the trim can be undone.
+- tapOn: "Watch the saved take of scene 1"
+- tapOn: "Trim this take"
+- assertVisible: "0:00.5 of .*"
+- swipe:
+    from: "End of the take.*"
+    direction: RIGHT
+- assertNotVisible: "0:00.5 of .*"
+- tapOn: "Save trim"
+- tapOn: "Stop watching"
+- assertVisible: ".*to read · take [2-9] s"
