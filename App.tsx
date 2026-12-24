@@ -190,8 +190,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   };
   // Seconds left in the 3-2-1 before recording, or null when no countdown is running.
   const [count, setCount] = useState<number | null>(null);
-  // True while a sheet slides away before the next step opens (iOS), so nothing can record meanwhile.
-  const [handoff, setHandoff] = useState(false);
+  // What opens once a sheet has slid away (iOS), so nothing can record meanwhile. The camera pauses only for
+  // the editor.
+  const [handoff, setHandoff] = useState<'editor' | 'export' | null>(null);
   const [elapsed, setElapsed] = useState(0);
   // Starts with the take that was still under review when the app was closed, if there is one.
   const [pending, setPending] = useState<Pending | null>(() => {
@@ -529,10 +530,10 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     if (exporting.current || !exportSheet) return;
     exporting.current = true;
     setExportSheet(false);
-    setHandoff(true);
+    setHandoff('export');
     // An alert that opens while the sheet slides away can be lost on iPhone.
     afterSheetCloses(async () => {
-      setHandoff(false);
+      setHandoff(null);
       try {
         await runExport(kind);
       } finally {
@@ -570,7 +571,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
-  const locked = arming || recording || count !== null || handoff || pending !== null || watching !== null || busy !== null;
+  const locked = arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
   const readSec = readingSeconds(scenes[current]?.text ?? '');
   const takeSec = currentClip ? scenes[current]?.duration : undefined;
@@ -596,7 +597,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             if (canExpose) c?.setExposureBias(x).catch(() => {});
           }}
           style={StyleSheet.absoluteFill}
-          isActive={cameraOn && !editor && !list && !handoff && !playUri}
+          isActive={cameraOn && !editor && !list && handoff !== 'editor' && !playUri}
           device={device}
           outputs={[videoOutput]}
           onSessionConfigSelected={(c) => setCapture((was) => ({ ...was, fps: c.selectedFPS }))}
@@ -670,7 +671,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           </View>
           <View style={styles.headerRight}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={() => setExportSheet(true)} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={arming || recording || count !== null || handoff} onPress={() => setSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
           </View>
         </View>
         {playUri ? null : hasScenes ? (
@@ -773,7 +774,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             <RecordButton
               recording={recording}
               counting={count !== null}
-              disabled={!hasScenes || !device || busy !== null || handoff}
+              disabled={!hasScenes || !device || busy !== null || handoff !== null}
               onPress={recording ? stopRecording : beginRecording}
             />
             <View style={[styles.side, { justifyContent: 'flex-end' }]}>
@@ -837,18 +838,18 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         onEdit={(id) => {
           openScript(id);
           setList(false);
-          setHandoff(true);
+          setHandoff('editor');
           afterSheetCloses(() => {
             setEditor('edit');
-            setHandoff(false);
+            setHandoff(null);
           });
         }}
         onNew={() => {
           setList(false);
-          setHandoff(true);
+          setHandoff('editor');
           afterSheetCloses(() => {
             setEditor('new');
-            setHandoff(false);
+            setHandoff(null);
           });
         }}
         onDelete={deleteScript}

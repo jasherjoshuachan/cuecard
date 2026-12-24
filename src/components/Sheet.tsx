@@ -20,7 +20,7 @@ export function Sheet({ visible, title, closeLabel, onClose, landscape, gap, chi
   const safe = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={`Close ${title}`} />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       {/* Keep clear of the notch and home bar, which sit at the sides in landscape. The side padding is
           inside the scroll view, so its scroll bar runs in the margin, not over the pills on the right. */}
       <View style={[styles.sheet, landscape && styles.sheetLandscape, { paddingBottom: space(2) + safe.bottom }]}>
