@@ -716,7 +716,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   // look too (and the camera is re-locked through lookKey below).
   const setExposure = (v: number) =>
     setLib((l) => {
-      // From the stored value (as this camera shows it), so two quick taps before a re-render count twice.
+      // From the stored value (as this camera shows it), so the setting and the look always move together.
       const was = Number.isFinite(l.settings.exposure) ? l.settings.exposure : 0;
       const stops = v - (exposureRange ? clampExposure(was, exposureRange, exposureStep(Platform.OS)) : 0);
       return {
@@ -729,7 +729,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     });
   // Switching the setting, Unlock, another script or the other camera: put the right look on now. After a
   // camera switch the controller can still be the old camera for a moment, so wait up to 2 s for the new one.
-  const lookKey = `${position}:${device?.id}:${lookHere ? JSON.stringify(lookHere) : ''}`;
+  // The frame rate is in it too: a shorter frame shortens a locked exposure, so the look is fitted again.
+  const lookKey = `${position}:${device?.id}:${capture.fps ?? settings.fps}:${lookHere ? JSON.stringify(lookHere) : ''}`;
   useEffect(() => {
     // A take that just saved the look already locked the camera; setting it again while the recorder
     // starts can stop the take from finishing.
