@@ -27,7 +27,7 @@ import {
   useCameraDevice,
   useCameraPermission,
   useMicrophonePermission,
-  useVideoOutput,
+  VisionCamera,
 } from 'react-native-vision-camera';
 import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
@@ -48,6 +48,7 @@ import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
+import { startedInTime } from './src/startLimit';
 import { lowStorageWarning } from './src/storage';
 import {
   clearExports,
@@ -214,11 +215,18 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const playUri = pending ? fileUri(pending.path) : watching ? clipUri(watching) : null;
   useEffect(() => setMuted(true), [playUri]);
 
-  const videoOutput = useVideoOutput({
-    targetResolution: settings.resolution === '4K' ? CommonResolutions.UHD_16_9 : CommonResolutions.FHD_16_9,
-    enableAudio: micGranted,
-    fileType: 'mp4',
-  });
+  // Counts up to replace a stuck recorder with a new one. Not useVideoOutput: it can't be told to start over.
+  const [outputRound, setOutputRound] = useState(0);
+  const videoOutput = useMemo(
+    () =>
+      VisionCamera.createVideoOutput({
+        targetResolution: settings.resolution === '4K' ? CommonResolutions.UHD_16_9 : CommonResolutions.FHD_16_9,
+        enableAudio: micGranted,
+        fileType: 'mp4',
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.resolution, micGranted, outputRound],
+  );
 
   // What the camera really records, for the notes in Settings.
   const [capture, setCapture] = useState<Capture>({});
@@ -308,9 +316,11 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       // Set before the await too, in case the recorder reports an error before it returns.
       startedAt.current = Date.now();
       leftAt.current = 0;
-      await rec.startRecording(
-        (path) => review(path, scene),
+      let gaveUp = false;
+      const started = rec.startRecording(
+        (path) => (gaveUp ? deletePath(path) : review(path, scene)),
         (e) => {
+          if (gaveUp) return;
           setRecording(false);
           // A full disk or interruption arrives as an error: keep whatever was captured.
           const path = rec.filePath;
@@ -322,6 +332,23 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           }
         },
       );
+      if (!(await startedInTime(started))) {
+        gaveUp = true;
+        recorder.current = null;
+        // Drop it now, and again if it starts after all.
+        const cancel = async () => {
+          try {
+            await rec.cancelRecording();
+          } catch {
+            // It never started: nothing to drop.
+          }
+        };
+        cancel();
+        started.then(cancel, () => {});
+        setOutputRound((n) => n + 1);
+        Alert.alert('Recording did not start', 'Cuecard restarted the camera. Tap record to try again.');
+        return;
+      }
       startedAt.current = Date.now();
       stopping.current = false;
       setRecording(true);
@@ -608,8 +635,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           resizeMode="contain"
           onError={(e) => {
             // Android (CameraX) cancels a zoom or brightness change made while the camera is paused or
-            // still opening, and reports it as an error. Harmless: onStarted re-applies them.
-            if (/camera is not active/i.test(e.message)) {
+            // still opening, or when a newer one replaces it, and reports it as an error. Harmless:
+            // onStarted re-applies them.
+            if (/camera is not active|cancelled (by another setExposure|due to another zoom)/i.test(e.message)) {
               console.warn('Cuecard:', e.message);
               return;
             }
