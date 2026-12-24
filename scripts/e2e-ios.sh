@@ -44,6 +44,6 @@ if [ $status -ne 0 ] && grep -q "Timed out while enabling automation mode" "$out
   status=$?
 fi
 set -e
-grep -E "^Test Case .*(passed|failed)|error: |Testing failed|Executed [0-9]+ tests?" "$out/test.log" | grep -v "^ " || true
+grep -E "^Test Case .*(passed|failed)|error: |Testing failed|Executed [0-9]+ tests?|CUECARD-NOTE" "$out/test.log" | grep -v "^ " || true
 if [ $status -eq 0 ]; then echo "e2e-ios: PASS"; else echo "e2e-ios: FAIL (full log: $out/test.log)"; fi
 exit $status
