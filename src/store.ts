@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { readAtomic, saveAtomic } from './atomicSave';
-import { fromLegacy, type LegacyProject, type Library, newId, normalize } from './library';
+import { fromLegacy, type LegacyProject, type Library, newId, normalize, restoreWaiting } from './library';
 import { clipName } from './project';
 import type { GuideId } from './safeZones';
 import { scriptSize } from './theme';
@@ -80,7 +80,7 @@ export function loadLibrary(): Scripts {
         return new File(clipsDir, name).exists ? { ...s, clip: name } : { ...s, clip: undefined };
       }),
     }));
-    return normalize(lib);
+    return restoreWaiting(normalize(lib), (name) => new File(clipsDir, clipName(name)).exists);
   } catch (e) {
     // Never let the empty library overwrite a save we failed to read: set the file aside first.
     console.warn('Cuecard: could not read saved scripts', e);
