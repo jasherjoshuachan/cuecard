@@ -1,0 +1,39 @@
+# Microphone refused: the notice shows on the camera screen, hides during a take, and Settings names the real resolution.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions:
+      camera: allow
+      microphone: deny
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Title \\(optional\\)|Script title.*"
+- inputText: "Quiet"
+- tapOn:
+    text: "Paste your script.*|Script Paste.*"
+- inputText: "One scene with no sound"
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Microphone is off"
+- assertVisible: "Takes will have no sound."
+- assertVisible: "Open Settings to turn on the microphone"
+- tapOn: "Settings"
+- tapOn: "4K"
+# The emulator's camera records less than 4K. A phone that records 4K shows no note here.
+- assertVisible: "This camera records .*p.*"
+- tapOn: "Done"
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Start recording"
+- extendedWaitUntil:
+    visible: "Stop recording"
+    timeout: 6000
+- assertNotVisible: "Microphone is off"
+- tapOn: "Stop recording"
+- tapOn: "Save this take"
+- assertVisible: "Microphone is off"

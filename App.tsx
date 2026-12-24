@@ -31,8 +31,10 @@ import {
 import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
 import { recordedCount, sceneHeaderLabel } from './src/a11y';
+import { type Capture, fpsNote, resolutionNote } from './src/captureNote';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
 import { Guides } from './src/components/Guides';
+import { MicNotice } from './src/components/MicNotice';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
@@ -99,10 +101,11 @@ function PermissionGate() {
       </View>
     );
   }
-  return <RecorderScreen micGranted={micPerm.hasPermission} />;
+  // Not before the user has answered the first question, or the notice would flash behind it.
+  return <RecorderScreen micGranted={micPerm.hasPermission} micOff={asked && !micPerm.hasPermission} />;
 }
 
-function RecorderScreen({ micGranted }: { micGranted: boolean }) {
+function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: boolean }) {
   const { width: W, height: H } = useWindowDimensions();
   const landscape = W > H;
   const frame = useMemo(() => videoFrame(W, H), [W, H]);
@@ -199,6 +202,22 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     enableAudio: micGranted,
     fileType: 'mp4',
   });
+
+  // What the camera really records, for the notes in Settings.
+  const [capture, setCapture] = useState<Capture>({});
+  useEffect(() => {
+    if (!sheet) return;
+    // The camera has no event for its picture size and needs a moment after a change, so look while the sheet is open.
+    const look = () => {
+      const size = videoOutput.currentResolution;
+      setCapture((was) =>
+        was.size?.width === size?.width && was.size?.height === size?.height ? was : { ...was, size },
+      );
+    };
+    look();
+    const t = setInterval(look, 500);
+    return () => clearInterval(t);
+  }, [sheet, videoOutput]);
 
   useEffect(() => {
     if (!recording) return;
@@ -542,6 +561,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           isActive={appActive && !editor && !list && !handoff && !playUri}
           device={device}
           outputs={[videoOutput]}
+          onSessionConfigSelected={(c) => setCapture((was) => ({ ...was, fps: c.selectedFPS }))}
           constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
           zoom={zoom}
           exposure={exposureRange ? exposure : undefined}
@@ -636,6 +656,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             <Text style={styles.emptyText}>Start each scene with “Scene 1”, “Scene 2”…</Text>
           </Pressable>
         )}
+        {micOff && !recording && !playUri && <MicNotice width={cardWidth} />}
       </View>
 
       {/* Bottom: record flow. */}
@@ -750,7 +771,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         exposure={exposure}
         exposureRange={exposureRange}
         onExposure={setExposure}
-        maxFps={maxFps}
+        resolutionNote={resolutionNote(settings, maxFps, capture)}
+        fpsNote={fpsNote(settings, maxFps, capture)}
         landscape={landscape}
         textSize={script ? script.textSize : null}
         onTextSize={(n) => update({ textSize: n })}

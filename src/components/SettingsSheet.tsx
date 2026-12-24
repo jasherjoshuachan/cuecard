@@ -14,7 +14,9 @@ type Props = {
   exposure: number;
   exposureRange: { min: number; max: number } | null;
   onExposure: (v: number) => void;
-  maxFps: number;
+  /** Said under the choice when the camera records less than picked. */
+  resolutionNote?: string;
+  fpsNote?: string;
   landscape: boolean;
   /** Text size of the open script, or null when no script is open. */
   textSize: number | null;
@@ -24,7 +26,7 @@ type Props = {
 const STEP = exposureStep(Platform.OS);
 
 /** Every camera and reading setting in one sheet, so the main screen stays clear. */
-export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, maxFps, landscape, textSize, onTextSize }: Props) {
+export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, resolutionNote, fpsNote, landscape, textSize, onTextSize }: Props) {
   const safe = useSafeAreaInsets();
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
   const step = (v: number) => {
@@ -51,12 +53,12 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
             paddingRight: space(2) + safe.right,
           }}
         >
-          <Row label="Resolution">
+          <Row label="Resolution" note={resolutionNote}>
             {(['1080p', '4K'] as const).map((r) => (
               <Pill key={r} label={r} active={settings.resolution === r} onPress={() => set({ resolution: r })} />
             ))}
           </Row>
-          <Row label="Frame rate" note={maxFps < 60 ? 'This camera tops out at 30 fps' : undefined}>
+          <Row label="Frame rate" note={fpsNote}>
             {([30, 60] as const).map((f) => (
               <Pill key={f} label={`${f} fps`} active={settings.fps === f} onPress={() => set({ fps: f })} />
             ))}

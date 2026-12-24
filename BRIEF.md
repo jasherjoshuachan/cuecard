@@ -85,7 +85,9 @@ Source: `~/.agents/skills/video-craft/scripts/safe_zones.py`, estimates as of Au
 
 ## 5. Density
 
-- Main screen holds exactly: top bar (scene header, arrows, settings gear), script card, preview with guides, bottom bar (zoom chips, record, flip), scene dots. Nothing else.
+- Main screen holds exactly: top bar (scene header, arrows, settings gear), script card, preview with guides, bottom bar (zoom chips, record, flip), scene dots. Nothing else, except the microphone notice below.
+- Microphone notice (approved by Jasher 24 Dec 2026, option B of three mocks, approval `mic-notice-b-2026-12-24`): while the microphone is not allowed, a card under the script card with "Microphone is off" (header size, warning yellow), "Takes will have no sound." (label size) and an Open Settings pill. Hidden while recording or watching a take.
+- Settings note (approved the same day, approval `capture-note-2026-12-24`): one grey line under Resolution or Frame rate, only when the camera records less than picked, for example "This camera records 1080p".
 - Script card: max 4 lines visible at 22px.
 - Settings sheet fields: 7 (resolution, fps, exposure, safe-zone guide, face band, text size, mirror text).
 - Charts: 0.
