@@ -576,6 +576,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
   const cardWidth = Math.min(frame.width - space(4), landscape ? frame.width * 0.6 : 560);
+  const showMicNotice = micOff && !recording && !playUri;
   const mm = Math.floor(elapsed / 60);
   const ss = Math.floor(elapsed % 60)
     .toString()
@@ -680,6 +681,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             size={script?.textSize ?? scriptSize.default}
             mirror={settings.mirrorText}
             width={cardWidth}
+            // A landscape phone is short: a full card plus the notice would run into the controls.
+            lines={landscape && showMicNotice ? 2 : 4}
           />
         ) : (
           <Pressable
@@ -691,7 +694,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             <Text style={styles.emptyText}>Start each scene with “Scene 1”, “Scene 2”…</Text>
           </Pressable>
         )}
-        {micOff && !recording && !playUri && <MicNotice width={cardWidth} />}
+        {showMicNotice && <MicNotice width={cardWidth} />}
       </View>
 
       {/* Bottom: record flow. */}

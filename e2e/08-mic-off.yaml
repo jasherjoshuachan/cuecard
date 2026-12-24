@@ -7,11 +7,11 @@ appId: io.github.jasherjoshuachan.cuecard
     permissions:
       camera: allow
       microphone: deny
-- runFlow:
-    when:
-      visible: "Don.t allow"
-    commands:
-      - tapOn: "Don.t allow"
+# The app asks on a fresh start; the question can take a few seconds to show.
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 20000
+- tapOn: "Don.t allow"
 - runFlow: helpers/dismiss.yaml
 - tapOn: "Title \\(optional\\)|Script title.*"
 - inputText: "Quiet"

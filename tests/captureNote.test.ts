@@ -22,6 +22,7 @@ test('names the resolution it really records, whichever way the picture is turne
 test('names 60 fps only when the camera can do it, because 30 fps may bring 4K back', () => {
   assert.equal(resolutionNote({ resolution: '4K', fps: 60 }, 60, { size: fhd }), 'This camera records 1080p at 60 fps');
   assert.equal(resolutionNote({ resolution: '4K', fps: 60 }, 30, { size: fhd }), 'This camera records 1080p');
+  assert.equal(resolutionNote({ resolution: '4K', fps: 60 }, 60, { size: fhd, fps: 30 }), 'This camera records 1080p');
 });
 
 test('says when the frame rate is lower than picked', () => {
