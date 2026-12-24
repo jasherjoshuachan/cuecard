@@ -42,6 +42,7 @@ import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { insetsFor } from './src/safeZones';
+import { createSaver } from './src/saver';
 import { lowStorageWarning } from './src/storage';
 import {
   clipUri,
@@ -69,7 +70,8 @@ export default function App() {
   );
 }
 
-type Pending = { path: string; scene: number; duration: number };
+/** A finished take under review. `clip` is its name once it is in the clips folder, where a restart finds it. */
+type Pending = { path: string; scene: number; duration: number; clip?: string };
 
 function PermissionGate() {
   useKeepAwake();
@@ -116,9 +118,20 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   }, [saved]);
 
   const [lib, setLib] = useState<Scripts>(loadLibrary);
-  useEffect(() => {
-    saveLibrary(lib);
-  }, [lib]);
+  const [saver] = useState(() =>
+    createSaver<Scripts>({
+      save: saveLibrary,
+      remove: deleteClip,
+      onFail: () => {
+        setSaved(null);
+        Alert.alert(
+          'Could not save',
+          'The phone may be full. Keep Cuecard open, free up some space, then come back: it tries again by itself.',
+        );
+      },
+    }),
+  );
+  useEffect(() => saver.save(lib), [saver, lib]);
   const script = activeScript(lib);
   const scenes = script?.scenes ?? [];
   const current = script?.current ?? 0;
@@ -139,6 +152,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
     return () => sub.remove();
   }, []);
+  // Back from freeing up space: try a failed save again.
+  const wasAway = useRef(false);
+  useEffect(() => {
+    if (appActive && wasAway.current) saver.retry(lib);
+    wasAway.current = !appActive;
+    // Only coming back to the app triggers a retry; every change to lib already saves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appActive]);
 
   const [sheet, setSheet] = useState(false);
   const [list, setList] = useState(false);
@@ -156,7 +177,11 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   // True while the Scripts list slides away before the editor opens (iOS), so nothing can record meanwhile.
   const [handoff, setHandoff] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [pending, setPending] = useState<Pending | null>(null);
+  // Starts with the take that was still under review when the app was closed, if there is one.
+  const [pending, setPending] = useState<Pending | null>(() => {
+    const w = lib.waiting;
+    return w ? { path: clipUri(w.clip), scene: w.scene, duration: w.duration, clip: w.clip } : null;
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
   const camera = useRef<CameraRef>(null);
@@ -203,6 +228,12 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   // A double tap or a bouncy remote, or a press while a start is in flight (recording is not true
   // yet), must not start a second recorder.
   const starting = useRef(false);
+  // The same, for the screen: locks the scene buttons from the first tap, so the take can't land on another scene.
+  const [arming, setArming] = useState(false);
+  const setStarting = (v: boolean) => {
+    starting.current = v;
+    setArming(v);
+  };
   // `recording` stays true until the file is finished, so a second press would call stop twice
   // (Android throws "Not currently recording!"). Cleared when the next recording starts.
   const stopping = useRef(false);
@@ -211,9 +242,25 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const userStopped = useRef(false);
   // A low-storage alert is showing: ignore more presses until it's answered.
   const askingStorage = useRef(false);
+
+  /** Puts a finished take up for review, stored first so closing the app does not lose it. */
+  const review = (path: string, scene: number) => {
+    const duration = (Date.now() - startedAt.current) / 1000;
+    setStarting(false);
+    setRecording(false);
+    try {
+      const clip = keepTake(path, scene, scenes[scene].takes + 1);
+      setPending({ path: clipUri(clip), scene, duration, clip });
+      setLib((l) => ({ ...l, waiting: { clip, script: l.active, scene, duration } }));
+    } catch {
+      // Still where the camera left it: Keep tries the move again and reports it.
+      setPending({ path, scene, duration });
+    }
+  };
+
   const startRecording = async () => {
     if (starting.current || isRecording.current) return;
-    starting.current = true;
+    setStarting(true);
     try {
       // Before the recorder exists, so the buzz is not in the take.
       Vibration.vibrate(40);
@@ -224,16 +271,13 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       // Set before the await too, in case the recorder reports an error before it returns.
       startedAt.current = Date.now();
       await rec.startRecording(
-        (path) => {
-          setRecording(false);
-          setPending({ path, scene, duration: (Date.now() - startedAt.current) / 1000 });
-        },
+        (path) => review(path, scene),
         (e) => {
           setRecording(false);
           // A full disk or interruption arrives as an error: keep whatever was captured.
           const path = rec.filePath;
           if (hasFootage(path)) {
-            setPending({ path, scene, duration: (Date.now() - startedAt.current) / 1000 });
+            review(path, scene);
             Alert.alert('Recording stopped early', `${e.message}\n\nWhat was captured is kept. Keep it or retake.`);
           } else if (!userStopped.current) {
             Alert.alert('Recording stopped', e.message);
@@ -246,7 +290,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     } catch (e) {
       Alert.alert('Could not start recording', (e as Error).message);
     } finally {
-      starting.current = false;
+      setStarting(false);
     }
   };
 
@@ -319,21 +363,26 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     }
   };
 
+  const clearPending = () => {
+    setPending(null);
+    setLib((l) => ({ ...l, waiting: undefined }));
+  };
+
   /** Saves the take, replacing any earlier one, and moves on to the next scene. */
   const keep = () => {
     if (!pending) return;
     const s = scenes[pending.scene];
     let name: string;
     try {
-      name = keepTake(pending.path, pending.scene, s.takes + 1);
+      name = pending.clip ?? keepTake(pending.path, pending.scene, s.takes + 1);
     } catch (e) {
       // The new take is still at pending.path and the old one is untouched: nothing is lost.
       Alert.alert('Could not save this take', (e as Error).message);
       return;
     }
-    deleteClip(s.clip); // only after the new take is safely in place
+    saver.discard(s.clip); // deleted only once the new take is saved in its place
     const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1, duration: pending.duration } : sc));
-    setPending(null);
+    clearPending();
     update({ scenes: next, current: Math.min(pending.scene + 1, scenes.length - 1) });
     setSaved(
       next.every((sc) => sc.clip) && pending.scene === scenes.length - 1
@@ -343,8 +392,9 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   };
 
   const retake = () => {
-    if (pending) deletePath(pending.path);
-    setPending(null);
+    if (pending?.clip) saver.discard(pending.clip);
+    else if (pending) deletePath(pending.path);
+    clearPending();
   };
 
   const applyScript = (title: string, texts: string[]) => {
@@ -364,7 +414,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     }
     const { scenes: nextScenes, dropped } = planScript(scenes, texts);
     const apply = () => {
-      dropped.forEach(deleteClip);
+      dropped.forEach(saver.discard);
       update({ title, scenes: nextScenes, current: Math.min(current, nextScenes.length - 1) });
       setEditor(null);
     };
@@ -385,7 +435,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   const deleteScript = (id: string) => {
     const { lib: next, dropped } = removeScript(lib, id);
-    dropped.forEach(deleteClip);
+    dropped.forEach(saver.discard);
     setLib(next);
   };
 
@@ -464,7 +514,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
-  const locked = recording || count !== null || handoff || pending !== null || watching !== null || busy !== null;
+  const locked = arming || recording || count !== null || handoff || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
   const readSec = readingSeconds(scenes[current]?.text ?? '');
   const takeSec = currentClip ? scenes[current]?.duration : undefined;
@@ -562,7 +612,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           </View>
           <View style={styles.headerRight}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={exportAll} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={recording || count !== null} onPress={() => setSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={arming || recording || count !== null} onPress={() => setSheet(true)} />
           </View>
         </View>
         {playUri ? null : hasScenes ? (
@@ -668,14 +718,14 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
                 <IconButton
                   label={`Watch the saved take of scene ${current + 1}`}
                   glyph="▶︎"
-                  disabled={busy !== null || count !== null}
+                  disabled={arming || busy !== null || count !== null}
                   onPress={() => setWatching(currentClip)}
                 />
               )}
               <IconButton
                 label={position === 'front' ? 'Use back camera' : 'Use front camera'}
                 glyph="⟲"
-                disabled={recording || count !== null}
+                disabled={arming || recording || count !== null}
                 onPress={() => setPosition(position === 'front' ? 'back' : 'front')}
               />
             </View>

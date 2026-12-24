@@ -11,7 +11,10 @@ export type Script = {
   updated: number;
 };
 
-export type Library<S> = { active: string; scripts: Script[]; settings: S };
+/** A finished take the user has not kept or retaken yet. `clip` is a file name in the clips folder. */
+export type Waiting = { clip: string; script: string; scene: number; duration: number };
+
+export type Library<S> = { active: string; scripts: Script[]; settings: S; waiting?: Waiting };
 
 /** The single-script save from before saved scripts existed. */
 export type LegacyProject<S> = { scenes: Scene[]; current: number; settings: S & { scriptSize?: number } };
@@ -69,6 +72,23 @@ export function normalize<S>(lib: Library<S>): Library<S> {
   }));
   const active = scripts.some((s) => s.id === lib.active) ? lib.active : (newest(scripts)?.id ?? '');
   return { ...lib, scripts, active };
+}
+
+/**
+ * After a restart, opens the scene whose take is still waiting for Keep or Retake.
+ * Forgets the take when its file, script or scene is gone.
+ */
+export function restoreWaiting<S>(lib: Library<S>, exists: (clip: string) => boolean): Library<S> {
+  const { waiting: w, ...rest } = lib;
+  if (!w) return rest;
+  const scene = lib.scripts.find((s) => s.id === w.script)?.scenes[w.scene];
+  // Already kept: the app died between the two, so there is nothing left to ask.
+  if (!scene || scene.clip === w.clip || !exists(w.clip)) return rest;
+  return {
+    ...lib,
+    active: w.script,
+    scripts: lib.scripts.map((s) => (s.id === w.script ? { ...s, current: w.scene } : s)),
+  };
 }
 
 /** Removes a script. Returns the new library and the clip names to delete. */
