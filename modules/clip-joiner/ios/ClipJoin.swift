@@ -36,11 +36,8 @@ public enum ClipJoin {
         let videoTrack = composition.addMutableTrack(
           withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
       else { throw JoinError.cannotCreateTrack }
-      let anyAudio = clips.contains { $0.audio != nil }
-      let audioTrack =
-        anyAudio
-        ? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-        : nil
+      // Added with the first sound: an empty sound track makes the export fail.
+      var audioTrack: AVMutableCompositionTrack?
 
       var starts: [CMTime] = []
       var cursor = CMTime.zero
@@ -51,6 +48,9 @@ public enum ClipJoin {
           let sound = audio.timeRange.intersection(picture)
           if sound.duration > .zero {
             let offset = CMTimeSubtract(sound.start, picture.start)
+            audioTrack =
+              audioTrack
+              ?? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             try audioTrack?.insertTimeRange(sound, of: audio, at: CMTimeAdd(cursor, offset))
           }
         }

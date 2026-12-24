@@ -83,6 +83,12 @@ len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/cut2.mp4
 check "trimmed and whole takes joined: in order ($c), length ${len}s" "[ '$c' = GRGBR ] && python3 -c 'import sys;assert abs(float(sys.argv[1])-5.2)<0.1' $len"
 v=$(db "$work/cut2.mp4" 0.2)
 check "trimmed take: sound kept ($v dB)" "python3 -c 'import sys;assert float(sys.argv[1])>-40' '$v'"
+# The sound stops after 1 s, and the trim keeps only what comes after it.
+ffmpeg -v error -y -f lavfi -i "color=c=red:size=1920x1080:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=1" \
+  -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -c:a aac "$work/quiet.mp4"
+"$work/join" "$work/quietcut.mp4" "$work/quiet.mp4@2-3" >/dev/null || true
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/quietcut.mp4" || echo 0)
+check "trim past the end of the sound: still saved (${len}s)" "python3 -c 'import sys;assert abs(float(sys.argv[1])-1)<0.07' $len"
 # Eight trims in a row: the sound stays with the picture even in players that ignore edit lists.
 many=(); for i in 1 2 3 4 5 6 7 8; do many+=("$work/rgb.mp4@0.71-1.24"); done
 "$work/join" "$work/many.mp4" "${many[@]}" >/dev/null
