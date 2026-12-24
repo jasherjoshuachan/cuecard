@@ -478,7 +478,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const exported = useRef(new Set<string>());
   // Joined videos left behind when the app was closed during an export.
   useEffect(clearExports, []);
-  const doExport = async () => {
+  const runExport = async () => {
     const clips = scenes.map((s) => s.clip).filter((c): c is string => !!c);
     const perm = await requestPermissionsAsync(true);
     if (!perm.granted) {
@@ -511,6 +511,18 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       Alert.alert('Export failed', `${(e as Error).message}\n\n${left}`);
     } finally {
       clearExports();
+    }
+  };
+  // The busy screen only covers the button once Photos access is answered: ignore a second tap until then, or
+  // the first export's clean-up could delete the second one's joined video.
+  const exporting = useRef(false);
+  const doExport = async () => {
+    if (exporting.current) return;
+    exporting.current = true;
+    try {
+      await runExport();
+    } finally {
+      exporting.current = false;
     }
   };
 
