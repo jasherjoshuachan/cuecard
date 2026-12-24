@@ -14,6 +14,7 @@ No account, no cloud, no AI, no ads. Everything stays on your phone.
 - Scene-by-scene cue card: static text, no word tracking, scrolls by finger when a scene is long
 - Tap the card to change a scene's words on the spot, and keep or remove the take it already has
 - Rehearse, record, keep or retake, next
+- Trim a take to the part worth keeping; the whole take stays, so a trim can be changed or undone
 - Front and back camera, brightness, zoom (pinch or 0.5× / 1× / 2×), 1080p or 4K, 30 or 60 fps
 - Safe-zone guides for Reels, TikTok, Shorts and LinkedIn (or all at once), YouTube in landscape
 - Face band guide, adjustable text size, mirrored text for teleprompter glass

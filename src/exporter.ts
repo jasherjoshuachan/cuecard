@@ -64,5 +64,6 @@ export async function saveClips(takes: Take[], saved: Set<string>, save: (take: 
     await save(take);
     saved.add(keyOf(take));
   }
-  takes.forEach((take) => saved.delete(keyOf(take)));
+  // Whatever the trim was: a take saved whole by the failed try, then trimmed, leaves nothing behind.
+  for (const key of [...saved]) if (takes.some(({ clip }) => key === clip || key.startsWith(`${clip} `))) saved.delete(key);
 }

@@ -93,9 +93,6 @@ export function TakePlayer({
 
   // The trim being changed, until Save or Cancel.
   const [draft, setDraft] = useState<Trim | null>(null);
-  useEffect(() => {
-    if (!trimming) setDraft(null);
-  }, [trimming]);
   const range = (trimming && draft) || openTrim(trim, length);
   const [held, setHeld] = useState<TrimEnd | null>(null);
   useRepeat(player, held || !length || (!trimming && !trim) ? undefined : range);
@@ -117,6 +114,15 @@ export function TakePlayer({
     seeking.current = null;
   };
   useEffect(() => stopSeeking, []);
+
+  // Android's Back can leave the trim with a finger still on an end, which then never lets go.
+  useEffect(() => {
+    if (trimming) return;
+    stopSeeking();
+    setDraft(null);
+    setHeld(null);
+    player.play();
+  }, [player, trimming]);
 
   return (
     <>

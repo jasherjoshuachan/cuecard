@@ -90,6 +90,18 @@ test('a take trimmed again after a failed try is saved again', async () => {
   assert.deepEqual(photos, ['a', 'a', 'b']);
 });
 
+test('a finished export forgets a take saved whole before it was trimmed', async () => {
+  const { photos, fail, save } = setup();
+  const saved = new Set<string>();
+  fail.clip = 'b';
+  await assert.rejects(saveClips(clips('a', 'b'), saved, save));
+  fail.clip = '';
+  await saveClips([{ clip: 'a', trim: { start: 1, end: 4 } }, { clip: 'b' }], saved, save);
+  assert.equal(saved.size, 0);
+  await saveClips(clips('a', 'b'), saved, save); // the trim undone
+  assert.deepEqual(photos, ['a', 'a', 'b', 'a', 'b']);
+});
+
 test('trimmed takes count and save only the kept part', () => {
   const trim = { start: 1, end: 4 };
   const scenes = [{ ...take(1, 9), trim }, take(2, 5), empty(3)];

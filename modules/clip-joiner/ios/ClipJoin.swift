@@ -93,9 +93,10 @@ public enum ClipJoin {
       export.outputURL = outURL
       export.outputFileType = outURL.pathExtension.lowercased() == "mov" ? .mov : .mp4
       export.videoComposition = videoComposition
-      if !oneSoundFormat, let audioTrack {
+      if !uniform, let audioTrack {
         // Without a volume set (1 is unchanged), the export re-encodes the picture but still copies the
-        // sound, both formats and all.
+        // sound: both formats and all, and in whole packets, so each trimmed clip adds a little sound that
+        // players without edit list support play late.
         let volume = AVMutableAudioMixInputParameters(track: audioTrack)
         volume.setVolume(1, at: .zero)
         let mix = AVMutableAudioMix()

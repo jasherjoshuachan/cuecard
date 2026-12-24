@@ -83,6 +83,11 @@ len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/cut2.mp4
 check "trimmed and whole takes joined: in order ($c), length ${len}s" "[ '$c' = GRGBR ] && python3 -c 'import sys;assert abs(float(sys.argv[1])-5.2)<0.1' $len"
 v=$(db "$work/cut2.mp4" 0.2)
 check "trimmed take: sound kept ($v dB)" "python3 -c 'import sys;assert float(sys.argv[1])>-40' '$v'"
+# Eight trims in a row: the sound stays with the picture even in players that ignore edit lists.
+many=(); for i in 1 2 3 4 5 6 7 8; do many+=("$work/rgb.mp4@0.71-1.24"); done
+"$work/join" "$work/many.mp4" "${many[@]}" >/dev/null
+drift=$(for s in v a; do ffprobe -v error -ignore_editlist 1 -select_streams $s -show_entries packet=duration_time -of csv=p=0 "$work/many.mp4" | tr -d , | awk '{t+=$1}END{print t}'; done | paste -sd' ' - | awk '{print $2-$1}')
+check "eight trimmed takes: sound no longer than the picture (${drift}s over)" "python3 -c 'import sys;assert abs(float(sys.argv[1]))<0.1' $drift"
 "$work/join" "$work/tagcut.mp4" "$work/tagged.mp4@0.5-1.5" >/dev/null
 j=$(probe "$work/tagcut.mp4")
 check "trimmed take with a rotation tag: upright 1080x1920" "python3 -c 'import json,sys;d=json.loads(sys.argv[1]);v=[s for s in d[\"streams\"] if s[\"codec_type\"]==\"video\"][0];assert (v[\"width\"],v[\"height\"])==(1080,1920),v' '$j'"
