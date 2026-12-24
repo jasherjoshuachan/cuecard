@@ -1,0 +1,68 @@
+// "Same look in every scene": the brightness, colour and focus saved at a script's first take.
+// Pure logic, no React Native imports, so it can be unit tested.
+
+export type Camera = 'front' | 'back';
+
+/** What the camera was set to, read back after locking. `lens` is missing where focus can't be locked. */
+export type Look = {
+  camera: Camera;
+  /** Exposure time in seconds and ISO. */
+  duration: number;
+  iso: number;
+  gains: { redGain: number; greenGain: number; blueGain: number };
+  lens?: number;
+};
+
+/** What the camera can lock, from the device. Locking focus where it can't crashes on iPhone. */
+export type Locks = { exposure: boolean; whiteBalance: boolean; focus: boolean };
+
+/** The saved look to put back on this camera, or null. A look belongs to the camera it was taken on. */
+export function lookToApply(on: boolean, look: Look | undefined, camera: Camera): Look | null {
+  return on && look && look.camera === camera ? look : null;
+}
+
+/** True when this take should save a new look: the setting is on and none fits this camera. */
+export function shouldTakeLook(on: boolean, look: Look | undefined, camera: Camera, locks: Locks): boolean {
+  return on && (locks.exposure || locks.whiteBalance) && !lookToApply(on, look, camera);
+}
+
+/** Checks a look read from disk, so a broken file can't send nonsense to the camera. */
+export function validLook(x: unknown): Look | undefined {
+  if (!x || typeof x !== 'object') return undefined;
+  const l = x as Record<string, unknown>;
+  const g = l.gains as Record<string, unknown> | undefined;
+  const pos = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  if (l.camera !== 'front' && l.camera !== 'back') return undefined;
+  if (!pos(l.duration) || !pos(l.iso) || !g || !pos(g.redGain) || !pos(g.greenGain) || !pos(g.blueGain)) return undefined;
+  const lens = typeof l.lens === 'number' && l.lens >= 0 && l.lens <= 1 ? l.lens : undefined;
+  return {
+    camera: l.camera,
+    duration: l.duration as number,
+    iso: l.iso as number,
+    gains: { redGain: g.redGain as number, greenGain: g.greenGain as number, blueGain: g.blueGain as number },
+    ...(lens === undefined ? {} : { lens }),
+  };
+}
+
+/** What the camera accepts right now; it changes with resolution and frame rate. */
+export type LookRange = { minDuration: number; maxDuration: number; minISO: number; maxISO: number; maxGain: number };
+
+const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * Pulls a saved look inside the camera's current range, so a look saved at 30 fps still applies at 60 fps
+ * (a 60 fps frame allows a shorter exposure, so ISO goes up to keep the brightness). The camera refuses values
+ * outside it.
+ */
+export function fitLook(look: Look, r: LookRange): Look {
+  const gain = (g: number) => within(g, 1, r.maxGain);
+  const duration = within(look.duration, r.minDuration, r.maxDuration);
+  // Brightness is exposure time times ISO: a shorter time gets a higher ISO to make up for it.
+  const iso = within(look.iso * (look.duration / duration), r.minISO, r.maxISO);
+  return {
+    ...look,
+    duration,
+    iso,
+    gains: { redGain: gain(look.gains.redGain), greenGain: gain(look.gains.greenGain), blueGain: gain(look.gains.blueGain) },
+  };
+}
