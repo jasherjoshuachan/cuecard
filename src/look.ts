@@ -76,3 +76,11 @@ export function fitLook(look: Look, r: LookRange): Look {
 export function brighten(look: Look, stops: number): Look {
   return stops === 0 ? look : { ...look, iso: look.iso * 2 ** stops };
 }
+
+/**
+ * The longest exposure a locked look may use: the format's own limit, but never more than one frame. A
+ * longer locked exposure makes the camera drop its frame rate to fit it (Apple's activeVideoMaxFrameDuration).
+ */
+export function longestExposure(formatMax: number, fps: number): number {
+  return fps > 0 ? Math.min(formatMax, 1 / fps) : formatMax;
+}

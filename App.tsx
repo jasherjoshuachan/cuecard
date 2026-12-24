@@ -50,7 +50,7 @@ import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
-import { brighten, fitLook, type Locks, type Look, lookToApply, shouldTakeLook } from './src/look';
+import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { editScene, sameWords } from './src/project';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
@@ -226,10 +226,11 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const reapply = useRef({ zoom: 1, exposure: 0, canExpose: false });
   // "Same look in every scene": the saved look for this camera (or null), what it can lock, and which cameras
   // Cuecard locked. iPhone keeps a lock on the camera itself, even after switching away and back.
-  const lookNow = useRef<{ look: Look | null; locks: Locks; camera: 'front' | 'back' }>({
+  const lookNow = useRef<{ look: Look | null; locks: Locks; camera: 'front' | 'back'; fps: number }>({
     look: null,
     locks: { exposure: false, whiteBalance: false, focus: false },
     camera: 'front',
+    fps: 30,
   });
   const lockedCameras = useRef(new Set<string>());
   // Playback: the take just recorded (pending), or a kept take the user chose to watch.
@@ -334,13 +335,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
    */
   const applyLook = async (c: CameraController | undefined) => {
     if (!c) return;
-    const { look, locks: can, camera: cam } = lookNow.current;
+    const { look, locks: can, camera: cam, fps } = lookNow.current;
     if (c.device.position !== cam) return;
     try {
       if (look) {
         const fit = fitLook(look, {
           minDuration: c.minExposureDuration,
-          maxDuration: c.maxExposureDuration,
+          maxDuration: longestExposure(c.maxExposureDuration, fps),
           minISO: c.minISO,
           maxISO: c.maxISO,
           maxGain: c.device.maxWhiteBalanceGain,
@@ -710,19 +711,22 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   reapply.current = { zoom, exposure, canExpose: exposureRange !== null };
   const lookHere = lookToApply(settings.sameLook, script?.look, position);
-  lookNow.current = { look: lookHere, locks, camera: position };
+  lookNow.current = { look: lookHere, locks, camera: position, fps: capture.fps ?? settings.fps };
   // A locked camera ignores exposure bias, so while a look applies the brightness buttons change the saved
   // look too (and the camera is re-locked through lookKey below).
-  const setExposure = (v: number) => {
-    const stops = v - exposure;
-    setLib((l) => ({
-      ...l,
-      settings: { ...l.settings, exposure: v },
-      scripts: lookHere
-        ? l.scripts.map((sc) => (sc.id === l.active && sc.look ? { ...sc, look: brighten(sc.look, stops) } : sc))
-        : l.scripts,
-    }));
-  };
+  const setExposure = (v: number) =>
+    setLib((l) => {
+      // From the stored value (as this camera shows it), so two quick taps before a re-render count twice.
+      const was = Number.isFinite(l.settings.exposure) ? l.settings.exposure : 0;
+      const stops = v - (exposureRange ? clampExposure(was, exposureRange, exposureStep(Platform.OS)) : 0);
+      return {
+        ...l,
+        settings: { ...l.settings, exposure: v },
+        scripts: lookHere
+          ? l.scripts.map((sc) => (sc.id === l.active && sc.look ? { ...sc, look: brighten(sc.look, stops) } : sc))
+          : l.scripts,
+      };
+    });
   // Switching the setting, Unlock, another script or the other camera: put the right look on now. After a
   // camera switch the controller can still be the old camera for a moment, so wait up to 2 s for the new one.
   const lookKey = `${position}:${device?.id}:${lookHere ? JSON.stringify(lookHere) : ''}`;

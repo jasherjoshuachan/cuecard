@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalize, type Script } from '../src/library.ts';
-import { brighten, fitLook, type Look, lookToApply, shouldTakeLook, validLook } from '../src/look.ts';
+import { brighten, fitLook, longestExposure, type Look, lookToApply, shouldTakeLook, validLook } from '../src/look.ts';
 
 const back: Look = { camera: 'back', duration: 0.0164, iso: 2304, gains: { redGain: 2.08, greenGain: 2.42, blueGain: 1 }, lens: 0.533 };
 const all = { exposure: true, whiteBalance: true, focus: true };
@@ -70,4 +70,16 @@ test('past the highest ISO, a longer exposure makes up the rest where the frame 
   const fitted = fitLook({ ...back, duration: 1 / 120, iso: 4608 }, r);
   assert.equal(fitted.iso, 2304);
   assert.ok(Math.abs(fitted.duration - 1 / 60) < 1e-9, `duration ${fitted.duration}`);
+});
+
+test('a locked exposure never runs longer than one frame, so the frame rate holds', () => {
+  assert.equal(longestExposure(0.5, 60), 1 / 60);
+  assert.equal(longestExposure(0.5, 30), 1 / 30);
+  assert.equal(longestExposure(0.01, 30), 0.01);
+  assert.equal(longestExposure(0.5, 0), 0.5);
+  // A dim room at the highest ISO, made two stops brighter at 60 fps: ISO and time both stay at their limit.
+  const r = { minDuration: 0.0001, maxDuration: longestExposure(0.5, 60), minISO: 25, maxISO: 2304, maxGain: 4 };
+  const fitted = fitLook(brighten({ ...back, duration: 1 / 60, iso: 2304 }, 2), r);
+  assert.equal(fitted.duration, 1 / 60);
+  assert.equal(fitted.iso, 2304);
 });
