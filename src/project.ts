@@ -6,13 +6,24 @@ export type Scene = { text: string; clip?: string; takes: number; duration?: num
 export const clipName = (stored: string) => stored.split('/').pop() ?? stored;
 
 /**
- * Applies a newly pasted script. A scene keeps its take when its text is unchanged at the same
- * position. Returns the new scenes and the takes that would be dropped (changed or removed scenes).
+ * Applies a newly pasted script. A take follows its scene's words: a scene with the same text keeps its
+ * take even when scenes are added, removed or moved around it. When a text appears more than once, the
+ * scene at the same position wins, then the first one not used yet.
+ * Returns the new scenes and the takes that would be dropped (changed or removed scenes).
  */
 export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dropped: string[] } {
+  const used = new Set<number>();
+  const from = texts.map((text, i) => {
+    if (old[i]?.text !== text) return -1;
+    used.add(i);
+    return i;
+  });
   const scenes = texts.map((text, i) => {
-    const prev = old[i];
-    return prev && prev.text === text ? { ...prev } : { text, takes: 0 };
+    let at = from[i];
+    if (at < 0) at = old.findIndex((s, j) => s.text === text && !used.has(j));
+    if (at < 0) return { text, takes: 0 };
+    used.add(at);
+    return { ...old[at] };
   });
   const kept = new Set(scenes.map((s) => s.clip).filter(Boolean));
   const dropped = old.map((s) => s.clip).filter((c): c is string => !!c && !kept.has(c));
