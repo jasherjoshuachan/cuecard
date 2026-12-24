@@ -21,12 +21,19 @@ type Props = {
   /** Text size of the open script, or null when no script is open. */
   textSize: number | null;
   onTextSize: (size: number) => void;
+  /** This camera can lock brightness or colour. */
+  canLock: boolean;
+  /** This camera can lock focus too (the iPhone front camera can't). */
+  canFocus: boolean;
+  /** The open script has a saved look. */
+  lookSaved: boolean;
+  onUnlock: () => void;
 };
 
 const STEP = exposureStep(Platform.OS);
 
 /** Every camera and reading setting in one sheet, so the main screen stays clear. */
-export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, resolutionNote, fpsNote, landscape, textSize, onTextSize }: Props) {
+export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, resolutionNote, fpsNote, landscape, textSize, onTextSize, canLock, canFocus, lookSaved, onUnlock }: Props) {
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
   const step = (v: number) => {
     if (exposureRange) onExposure(clampExposure(v, exposureRange, STEP));
@@ -50,6 +57,15 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
         </Text>
         <IconButton label="Brighter" glyph="+" disabled={!exposureRange} onPress={() => step(exposure + STEP)} />
         <Pill label="Reset" onPress={() => step(0)} />
+      </Row>
+      <Row label="Same look in every scene" note={lookNote(settings.sameLook, lookSaved, canLock, canFocus)} warn={settings.sameLook && lookSaved}>
+        {settings.sameLook && canLock && lookSaved && <Pill label="Unlock" onPress={onUnlock} />}
+        <Switch
+          value={settings.sameLook && canLock}
+          disabled={!canLock}
+          onValueChange={(v) => set({ sameLook: v })}
+          accessibilityLabel="Same look in every scene"
+        />
       </Row>
       <Row label="Safe zones" note={landscape ? 'Landscape shows YouTube 16:9' : undefined}>
         <View style={styles.wrap}>
@@ -80,14 +96,21 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
   );
 }
 
-function Row({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
+/** What "Same look in every scene" is doing right now. */
+function lookNote(on: boolean, saved: boolean, canLock: boolean, canFocus: boolean): string {
+  if (!canLock) return Platform.OS === 'android' ? 'Not available on this phone yet' : 'Not available on this camera';
+  if (!on) return `Locks brightness, colour${canFocus ? ' and focus' : ''} at the first take`;
+  return saved ? 'Look locked from this script’s first take' : 'Locks at the next take';
+}
+
+function Row({ label, note, warn, children }: { label: string; note?: string; warn?: boolean; children: React.ReactNode }) {
   return (
     <View>
       <View style={styles.row}>
         <Text style={styles.label}>{label}</Text>
         <View style={styles.controls}>{children}</View>
       </View>
-      {note && <Text style={styles.note}>{note}</Text>}
+      {note && <Text style={[styles.note, warn && styles.warn]}>{note}</Text>}
     </View>
   );
 }
@@ -99,4 +122,5 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1), justifyContent: 'flex-end' },
   value: { ...type.timer, color: colors.text, minWidth: 44, textAlign: 'center' },
   note: { ...type.label, color: colors.textSecondary, marginTop: 4, textAlign: 'right' },
+  warn: { color: colors.warning },
 });

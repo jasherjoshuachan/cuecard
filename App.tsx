@@ -22,6 +22,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
+  type CameraController,
   type CameraRef,
   CommonResolutions,
   type Recorder,
@@ -45,9 +46,11 @@ import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
 import { type ExportKind, saveClips, someSaved, type Take, takesOf } from './src/exporter';
+import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
+import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { editScene, sameWords } from './src/project';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
@@ -154,10 +157,16 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const neutralZoom = device ? (device.zoomLensSwitchFactors[0] ?? device.minZoom) : 1;
   const [zoom, setZoom] = useState(1);
   useEffect(() => setZoom(neutralZoom), [device?.id, neutralZoom]);
-  const [exposure, setExposure] = useState(0);
   const exposureRange =
     device?.supportsExposureBias ? { min: device.minExposureBias, max: device.maxExposureBias } : null;
+  // Saved with the settings, so every scene and every new session films at the same brightness.
+  const exposure = exposureRange ? clampExposure(Number.isFinite(settings.exposure) ? settings.exposure : 0, exposureRange, exposureStep(Platform.OS)) : 0;
   const maxFps = device ? Math.max(0, ...device.supportedFPSRanges.map((r) => r.max)) : 60;
+  const locks: Locks = {
+    exposure: !!device?.supportsExposureLocking,
+    whiteBalance: !!device?.supportsWhiteBalanceLocking,
+    focus: !!device?.supportsFocusLocking,
+  };
 
   const [appState, setAppState] = useState<AppStateStatus>('active');
   // When the app left the screen during a take, or 0. iPhone reports the finished file only once the app is
@@ -215,6 +224,15 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   // The camera forgets zoom and brightness when it pauses (editor, playback, app in background) on Android,
   // and the props don't change, so nothing re-sends them. Re-apply them every time it starts.
   const reapply = useRef({ zoom: 1, exposure: 0, canExpose: false });
+  // "Same look in every scene": the saved look for this camera (or null), what it can lock, and which cameras
+  // Cuecard locked. iPhone keeps a lock on the camera itself, even after switching away and back.
+  const lookNow = useRef<{ look: Look | null; locks: Locks; camera: 'front' | 'back'; fps: number }>({
+    look: null,
+    locks: { exposure: false, whiteBalance: false, focus: false },
+    camera: 'front',
+    fps: 30,
+  });
+  const lockedCameras = useRef(new Set<string>());
   // Playback: the take just recorded (pending), or a kept take the user chose to watch.
   const [watching, setWatching] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
@@ -262,7 +280,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   /** Changes the open script. */
   const update = useCallback(
-    (patch: Partial<Pick<Script, 'title' | 'scenes' | 'current' | 'textSize'>>) =>
+    (patch: Partial<Pick<Script, 'title' | 'scenes' | 'current' | 'textSize' | 'look'>>) =>
       setLib((l) => ({
         ...l,
         // Only new words or takes count as an edit for the newest-first list, not moving between scenes.
@@ -311,10 +329,68 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     }
   };
 
+  /**
+   * Puts the saved look on the camera, or lets the camera adjust by itself again where Cuecard had locked it.
+   * Each call checks what the camera can lock: locking focus on a fixed-focus camera crashes on iPhone.
+   */
+  const applyLook = async (c: CameraController | undefined) => {
+    if (!c) return;
+    const { look, locks: can, camera: cam, fps } = lookNow.current;
+    if (c.device.position !== cam) return;
+    try {
+      if (look) {
+        const fit = fitLook(look, {
+          minDuration: c.minExposureDuration,
+          maxDuration: longestExposure(c.maxExposureDuration, fps),
+          minISO: c.minISO,
+          maxISO: c.maxISO,
+          maxGain: c.device.maxWhiteBalanceGain,
+        });
+        lockedCameras.current.add(cam);
+        if (can.exposure) await c.setExposureLocked(fit.duration, fit.iso);
+        if (can.whiteBalance) await c.setWhiteBalanceLocked(fit.gains);
+        if (can.focus && fit.lens !== undefined) await c.setFocusLocked(fit.lens);
+      } else if (lockedCameras.current.has(cam)) {
+        lockedCameras.current.delete(cam);
+        await c.resetFocus();
+      }
+    } catch (e) {
+      console.warn('Cuecard: look', (e as Error).message);
+    }
+  };
+
+  /** Locks what the camera shows now and saves it with the script, for its other scenes. */
+  const takeLook = async () => {
+    const c = camera.current?.controller;
+    if (!c || c.device.position !== position) return;
+    try {
+      await Promise.all([
+        locks.exposure ? c.lockCurrentExposure() : null,
+        locks.whiteBalance ? c.lockCurrentWhiteBalance() : null,
+        locks.focus ? c.lockCurrentFocus() : null,
+      ]);
+      lockedCameras.current.add(position);
+      const g = c.whiteBalanceGains;
+      update({
+        look: {
+          camera: position,
+          duration: c.exposureDuration,
+          iso: c.iso,
+          gains: { redGain: g.redGain, greenGain: g.greenGain, blueGain: g.blueGain },
+          ...(locks.focus ? { lens: c.lensPosition } : {}),
+        },
+      });
+    } catch (e) {
+      // The take still records, just without a locked look.
+      console.warn('Cuecard: lock look', (e as Error).message);
+    }
+  };
+
   const startRecording = async () => {
     if (starting.current || isRecording.current) return;
     setStarting(true);
     try {
+      if (shouldTakeLook(settings.sameLook, script?.look, position, locks)) await takeLook();
       // Before the recorder exists, so the buzz is not in the take.
       Vibration.vibrate(40);
       userStopped.current = false;
@@ -634,6 +710,43 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   };
 
   reapply.current = { zoom, exposure, canExpose: exposureRange !== null };
+  const lookHere = lookToApply(settings.sameLook, script?.look, position);
+  lookNow.current = { look: lookHere, locks, camera: position, fps: capture.fps ?? settings.fps };
+  // A locked camera ignores exposure bias, so while a look applies the brightness buttons change the saved
+  // look too (and the camera is re-locked through lookKey below).
+  const setExposure = (v: number) =>
+    setLib((l) => {
+      // From the stored value (as this camera shows it), so the setting and the look always move together.
+      const was = Number.isFinite(l.settings.exposure) ? l.settings.exposure : 0;
+      const stops = v - (exposureRange ? clampExposure(was, exposureRange, exposureStep(Platform.OS)) : 0);
+      return {
+        ...l,
+        settings: { ...l.settings, exposure: v },
+        scripts: lookHere
+          ? l.scripts.map((sc) => (sc.id === l.active && sc.look ? { ...sc, look: brighten(sc.look, stops) } : sc))
+          : l.scripts,
+      };
+    });
+  // Switching the setting, Unlock, another script or the other camera: put the right look on now. After a
+  // camera switch the controller can still be the old camera for a moment, so wait up to 2 s for the new one.
+  // The frame rate is in it too: a shorter frame shortens a locked exposure, so the look is fitted again.
+  const lookKey = `${position}:${device?.id}:${capture.fps ?? settings.fps}:${lookHere ? JSON.stringify(lookHere) : ''}`;
+  useEffect(() => {
+    // A take that just saved the look already locked the camera; setting it again while the recorder
+    // starts can stop the take from finishing.
+    if (isRecording.current || starting.current) return;
+    let tries = 0;
+    const t = setInterval(() => {
+      const c = camera.current?.controller;
+      if (c?.device.position === position || ++tries >= 10) {
+        clearInterval(t);
+        if (!isRecording.current && !starting.current) applyLook(c);
+      }
+    }, 200);
+    return () => clearInterval(t);
+    // applyLook reads the latest look from lookNow; the key is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookKey]);
 
   const zoomChips = device
     ? [
@@ -674,7 +787,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             const c = camera.current?.controller;
             const { zoom: z, exposure: x, canExpose } = reapply.current;
             c?.setZoom(z).catch(() => {});
-            if (canExpose) c?.setExposureBias(x).catch(() => {});
+            applyLook(c).finally(() => {
+              if (canExpose) c?.setExposureBias(x).catch(() => {});
+            });
           }}
           style={StyleSheet.absoluteFill}
           isActive={cameraOn && !editor && !list && handoff !== 'editor' && !playUri}
@@ -916,7 +1031,18 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         visible={sheet}
         onClose={() => setSheet(false)}
         settings={settings}
-        onChange={(s) => setLib((l) => ({ ...l, settings: s }))}
+        onChange={(s) =>
+          setLib((l) => ({
+            ...l,
+            settings: s,
+            // Turning it off forgets every saved look, so turning it on again starts fresh.
+            scripts: s.sameLook ? l.scripts : l.scripts.map(({ look: _, ...rest }) => rest),
+          }))
+        }
+        canLock={locks.exposure || locks.whiteBalance}
+        canFocus={locks.focus}
+        lookSaved={lookHere !== null}
+        onUnlock={() => update({ look: undefined })}
         exposure={exposure}
         exposureRange={exposureRange}
         onExposure={setExposure}

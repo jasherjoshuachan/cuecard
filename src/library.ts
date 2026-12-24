@@ -1,5 +1,6 @@
 // Saved scripts. Pure logic, kept free of expo imports so it can be unit tested.
 import type { Scene } from './project';
+import { type Look, validLook } from './look.ts'; // with .ts, so Node can run the tests
 import type { Trim } from './trim';
 
 /** One saved script with its own scenes, takes, place and text size. */
@@ -10,6 +11,8 @@ export type Script = {
   current: number;
   textSize: number;
   updated: number;
+  /** Brightness, colour and focus saved at the first take while "Same look in every scene" is on. */
+  look?: Look;
 };
 
 /** A finished take the user has not kept or retaken yet. `clip` is a file name in the clips folder. */
@@ -65,12 +68,16 @@ export function fromLegacy<S>(
   return { active: scripts[0]?.id ?? '', scripts, settings };
 }
 
-/** Repairs a loaded library: a valid active id, in-range scene positions. */
+/** Repairs a loaded library: a valid active id, in-range scene positions, a usable saved look. */
 export function normalize<S>(lib: Library<S>): Library<S> {
-  const scripts = lib.scripts.map((s) => ({
-    ...s,
-    current: Math.min(Math.max(0, s.current), Math.max(0, s.scenes.length - 1)),
-  }));
+  const scripts = lib.scripts.map(({ look, ...s }) => {
+    const ok = validLook(look);
+    return {
+      ...s,
+      current: Math.min(Math.max(0, s.current), Math.max(0, s.scenes.length - 1)),
+      ...(ok ? { look: ok } : {}),
+    };
+  });
   const active = scripts.some((s) => s.id === lib.active) ? lib.active : (newest(scripts)?.id ?? '');
   return { ...lib, scripts, active };
 }

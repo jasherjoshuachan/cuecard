@@ -4,7 +4,7 @@ import { fromLegacy, type LegacyProject, type Library, newId, normalize, restore
 import { clipName } from './project';
 import type { GuideId } from './safeZones';
 import { scriptSize } from './theme';
-import { uiTest } from './testMode';
+import { uiTest, uiTestKeep } from './testMode';
 
 export { clipName, planScript } from './project';
 
@@ -22,6 +22,10 @@ export type Settings = {
   mirrorText: boolean;
   /** Seconds of 3-2-1 before recording starts; 0 is off. */
   countdown: 0 | 3;
+  /** Locks brightness, colour and focus at a script's first take and keeps them for its other scenes. */
+  sameLook: boolean;
+  /** Brightness (exposure bias): stops on iPhone, camera steps on Android. */
+  exposure: number;
 };
 export type { Script } from './library';
 export type Scripts = Library<Settings>;
@@ -33,11 +37,13 @@ export const DEFAULT_SETTINGS: Settings = {
   faceBand: true,
   mirrorText: false,
   countdown: 0,
+  sameLook: false,
+  exposure: 0,
 };
 
 // The iPhone UI tests get their own folder, emptied on every launch (src/testMode.ts).
 const root = new Directory(Paths.document, uiTest ? 'cuecard-uitest' : 'cuecard');
-if (uiTest && root.exists) root.delete();
+if (uiTest && !uiTestKeep && root.exists) root.delete();
 const clipsDir = new Directory(root, 'clips');
 const exportDir = new Directory(root, 'export');
 // A fresh File object every time: moveSync rewrites the moved object's uri (see atomicSave.ts).
