@@ -18,3 +18,10 @@ export function splitScript(raw: string): string[] {
     .map((c) => c.join('\n').replace(/\n{2,}/g, '\n').trim())
     .filter((s) => s.length > 0);
 }
+
+/**
+ * One scene's words as typed in the card, by the same rules as a pasted script: no blank lines, no "Scene N"
+ * lines. Otherwise the next edit of the whole script would split or change the scene, and drop its take.
+ * Empty when there are no words.
+ */
+export const cleanScene = (raw: string): string => splitScript(`Scene 1\n${raw}`).join('\n');

@@ -12,6 +12,7 @@ No account, no cloud, no AI, no ads. Everything stays on your phone.
 ## Features
 
 - Scene-by-scene cue card: static text, no word tracking, scrolls by finger when a scene is long
+- Tap the card to change a scene's words on the spot, and keep or remove the take it already has
 - Rehearse, record, keep or retake, next
 - Front and back camera, brightness, zoom (pinch or 0.5× / 1× / 2×), 1080p or 4K, 30 or 60 fps
 - Safe-zone guides for Reels, TikTok, Shorts and LinkedIn (or all at once), YouTube in landscape

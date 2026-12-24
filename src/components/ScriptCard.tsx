@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, space, type } from '../theme';
 
 type Props = {
@@ -10,15 +11,37 @@ type Props = {
   width: number;
   /** Lines shown before the card scrolls. */
   lines?: number;
+  /** Tapping the card opens its words for editing. */
+  onEdit: () => void;
+  disabled: boolean;
 };
 
 /** The cue card: one scene's words, static, under the lens. Scrolls by finger past `lines`. */
-export function ScriptCard({ index, total, text, size, mirror, width, lines = 4 }: Props) {
+export function ScriptCard({ index, total, text, size, mirror, width, lines = 4, onEdit, disabled }: Props) {
   const lineHeight = Math.round(size * 1.3);
+  // A swipe on a scene too short to scroll ends as a press: only a still finger opens the words.
+  const pressedAt = useRef<number | null>(null);
   return (
-    <View style={[styles.card, { width }]} accessibilityRole="text" accessibilityLabel={`Scene ${index + 1} of ${total}. ${text}`}>
+    <View style={[styles.card, { width }]}>
       <ScrollView style={{ maxHeight: lineHeight * lines }} showsVerticalScrollIndicator>
-        <Text style={[styles.script, { fontSize: size, lineHeight }, mirror && styles.mirror]}>{text}</Text>
+        {/* Inside the ScrollView: around it, Android would never scroll the words. */}
+        <Pressable
+          onPressIn={(e) => {
+            pressedAt.current = e.nativeEvent.pageY;
+          }}
+          onPress={(e) => {
+            const from = pressedAt.current;
+            pressedAt.current = null;
+            // No start when a screen reader pressed it.
+            if (from === null || Math.abs(e.nativeEvent.pageY - from) < 10) onEdit();
+          }}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={`Scene ${index + 1} of ${total}. ${text}`}
+          accessibilityHint="Edits these words"
+        >
+          <Text style={[styles.script, { fontSize: size, lineHeight }, mirror && styles.mirror]}>{text}</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
