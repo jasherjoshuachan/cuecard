@@ -148,6 +148,15 @@ export function hasFootage(pathOrUri: string | undefined): boolean {
   }
 }
 
+/** Deletes joined videos left in the app after an export: Photos has its own copy, or the export failed. */
+export function clearExports() {
+  try {
+    if (exportDir.exists) for (const f of exportDir.list()) f.delete();
+  } catch (e) {
+    console.warn('Cuecard: could not clear old exports', e);
+  }
+}
+
 export function joinedOutputUri(): string {
   ensureDirs();
   return new File(exportDir, `cuecard-${Date.now()}.mp4`).uri;

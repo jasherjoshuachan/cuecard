@@ -43,6 +43,21 @@ right=$(p "$work/f1.png" "$work/ref1.png" null); flip=$(p "$work/f1.png" "$work/
 check "mixed clips: tagged scene turned the right way ($right dB vs upside-down $flip, mirrored $mirror)" "python3 -c 'import sys;r,f,m=map(float,sys.argv[1:]);assert r>f+5 and r>m+5' $right $flip $mirror"
 [ -n "${KEEP_FRAMES:-}" ] && cp "$work/f1.png" "$work/f3.png" "$KEEP_FRAMES/"
 
+# A microphone change between scenes: the second scene must be heard outside Apple's players too (ffmpeg).
+snd() { ffmpeg -v error -y -f lavfi -i "color=c=$2:size=1920x1080:rate=30:duration=2" \
+  -f lavfi -i "sine=frequency=440:sample_rate=$4:duration=$3" -map 0:v -map 1:a -ac "$5" \
+  -c:v libx264 -pix_fmt yuv420p -c:a aac "$work/$1.mp4"; }
+snd mono red 2 48000 1; snd stereo blue 2 44100 2; snd long1 red 2.3 48000 1; snd long2 blue 2.3 48000 1
+db() { ffmpeg -nostdin -hide_banner -ss "$2" -t 1 -i "$1" -vn -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p'; }
+"$work/join" "$work/mics.mp4" "$work/mono.mp4" "$work/stereo.mp4" >/dev/null
+v=$(db "$work/mics.mp4" 2.6)
+check "microphone change: second scene has sound ($v dB)" "python3 -c 'import sys;assert float(sys.argv[1])>-40' '$v'"
+# Sound that runs longer than the picture: no gap without a picture between the scenes.
+"$work/join" "$work/long.mp4" "$work/long1.mp4" "$work/long2.mp4" >/dev/null
+gap=$(ffprobe -v error -select_streams v -show_entries packet=pts_time -of csv=p=0 "$work/long.mp4" | tr -d , | sort -n | awk 'NR>1&&$1-p>m{m=$1-p}{p=$1}END{print m}')
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/long.mp4")
+check "long sound: no gap in the picture (${gap}s), length follows the picture (${len}s)" "python3 -c 'import sys;g,l=map(float,sys.argv[1:]);assert g<0.05 and abs(l-4)<0.1' $gap $len"
+
 "$work/join" "$work/silent.mp4" "$work/upright.mp4" "$work/upright.mp4" >/dev/null
 check "no audio anywhere: no empty audio track" "! probe '$work/silent.mp4' | grep -q '\"codec_type\": \"audio\"'"
 

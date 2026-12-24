@@ -1,6 +1,7 @@
 # iPhone UI tests
 
-XCUITest checks for what only a real iPhone can do: record, the volume-key shutter and export to Photos.
+XCUITest checks for what only a real iPhone can do: record, the volume-key shutter, Control Center during a
+take, and export to Photos.
 Maestro (`e2e/`) can't drive a physical iPhone, and the simulator has no camera.
 
 They drive the installed app by its bundle ID from a separate test project, so the app's generated
