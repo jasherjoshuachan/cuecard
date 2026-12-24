@@ -19,21 +19,21 @@ type Props = {
 /** The cue card: one scene's words, static, under the lens. Scrolls by finger past `lines`. */
 export function ScriptCard({ index, total, text, size, mirror, width, lines = 4, onEdit, disabled }: Props) {
   const lineHeight = Math.round(size * 1.3);
-  // A swipe on a scene too short to scroll ends as a press: only a still finger opens the words.
-  const pressedAt = useRef<number | null>(null);
+  // A swipe or pinch that starts here can end as a press: only a still finger opens the words.
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
   return (
     <View style={[styles.card, { width }]}>
       <ScrollView style={{ maxHeight: lineHeight * lines }} showsVerticalScrollIndicator>
         {/* Inside the ScrollView: around it, Android would never scroll the words. */}
         <Pressable
           onPressIn={(e) => {
-            pressedAt.current = e.nativeEvent.pageY;
+            pressedAt.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
           }}
           onPress={(e) => {
             const from = pressedAt.current;
             pressedAt.current = null;
             // No start when a screen reader pressed it.
-            if (from === null || Math.abs(e.nativeEvent.pageY - from) < 10) onEdit();
+            if (!from || Math.hypot(e.nativeEvent.pageX - from.x, e.nativeEvent.pageY - from.y) < 10) onEdit();
           }}
           disabled={disabled}
           accessibilityRole="button"
