@@ -725,7 +725,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
               </Text>
             </Pressable>
           )}
-          {!saved && !playUri && !recording && readSec > 0 && (
+          {!saved && !playUri && !recording && readSec > 0 && !(landscape && showMicNotice) && (
             <View style={styles.toast}>
               <Text style={styles.info} maxFontSizeMultiplier={1.2}>
                 ~{formatDuration(readSec)} to read{takeSec ? ` · take ${formatDuration(takeSec)}` : ''}
