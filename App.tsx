@@ -44,7 +44,7 @@ import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
-import { type ExportKind, saveClips } from './src/exporter';
+import { type ExportKind, saveClips, someSaved, type Take, takesOf } from './src/exporter';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
@@ -70,6 +70,7 @@ import {
 } from './src/store';
 import { colors, radius, scriptSize, space, touch, type } from './src/theme';
 import { formatDuration, readingSeconds } from './src/timing';
+import { takeSeconds, type Trim } from './src/trim';
 
 export default function App() {
   return (
@@ -81,7 +82,7 @@ export default function App() {
 }
 
 /** A finished take under review. `clip` is its name once it is in the clips folder, where a restart finds it. */
-type Pending = { path: string; scene: number; duration: number; clip?: string };
+type Pending = { path: string; scene: number; duration: number; clip?: string; trim?: Trim };
 
 function PermissionGate() {
   useKeepAwake();
@@ -203,7 +204,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   // Starts with the take that was still under review when the app was closed, if there is one.
   const [pending, setPending] = useState<Pending | null>(() => {
     const w = lib.waiting;
-    return w ? { path: clipUri(w.clip), scene: w.scene, duration: w.duration, clip: w.clip } : null;
+    return w ? { path: clipUri(w.clip), scene: w.scene, duration: w.duration, clip: w.clip, trim: w.trim } : null;
   });
   const [busy, setBusy] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
@@ -219,6 +220,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const [muted, setMuted] = useState(true);
   const playUri = pending ? fileUri(pending.path) : watching ? clipUri(watching) : null;
   useEffect(() => setMuted(true), [playUri]);
+  // The take on screen is being trimmed.
+  const [trimming, setTrimming] = useState(false);
 
   // Counts up to replace a stuck recorder with a new one. Not useVideoOutput: it can't be told to start over.
   const [outputRound, setOutputRound] = useState(0);
@@ -451,7 +454,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       return;
     }
     saver.discard(s.clip); // deleted only once the new take is saved in its place
-    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1, duration: pending.duration } : sc));
+    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1, duration: pending.duration, trim: pending.trim } : sc));
     clearPending();
     update({ scenes: next, current: Math.min(pending.scene + 1, scenes.length - 1) });
     setSaved(
@@ -465,6 +468,17 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     if (pending?.clip) saver.discard(pending.clip);
     else if (pending) deletePath(pending.path);
     clearPending();
+  };
+
+  /** Stores which part of the take on screen to use. Its file stays whole, so the trim can change later. */
+  const saveTrim = (trim: Trim | undefined) => {
+    if (pending) {
+      setPending({ ...pending, trim });
+      setLib((l) => (l.waiting ? { ...l, waiting: { ...l.waiting, trim } } : l));
+    } else {
+      update({ scenes: scenes.map((s, i) => (i === current ? { ...s, trim } : s)) });
+    }
+    setTrimming(false);
   };
 
   const applyScript = (title: string, texts: string[]) => {
@@ -545,7 +559,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   // Joined videos left behind when the app was closed during an export.
   useEffect(clearExports, []);
   const runExport = async (kind: ExportKind) => {
-    const clips = scenes.map((s) => s.clip).filter((c): c is string => !!c);
+    const takes = takesOf(scenes);
     const perm = await requestPermissionsAsync(true);
     if (!perm.granted) {
       Alert.alert('Photos access needed', 'Allow Cuecard to add to Photos in Settings.', [
@@ -554,31 +568,34 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       ]);
       return;
     }
-    const save = (clip: string) => Asset.create(clipUri(clip));
+    const input = ({ clip, trim }: Take) => ({ uri: clipUri(clip), ...trim });
+    // A trimmed take is cut into a new file first; a whole one is saved as it is.
+    const save = async (take: Take) =>
+      Asset.create(take.trim ? await ClipJoiner.join([input(take)], joinedOutputUri()) : clipUri(take.clip));
     try {
       let done: string;
       if (kind === 'full') {
         setBusy('Making the full video…');
         // One take is already the whole video: nothing to join.
-        if (clips.length === 1) await save(clips[0]);
-        else await Asset.create(await ClipJoiner.join(clips.map(clipUri), joinedOutputUri()));
-        done = `The full video, ${clips.length} ${clips.length === 1 ? 'scene' : 'scenes'}.`;
+        if (takes.length === 1) await save(takes[0]);
+        else await Asset.create(await ClipJoiner.join(takes.map(input), joinedOutputUri()));
+        done = `The full video, ${takes.length} ${takes.length === 1 ? 'scene' : 'scenes'}.`;
       } else if (kind === 'scene') {
-        const clip = scenes[current].clip;
-        if (!clip) return;
+        const [take] = takesOf([scenes[current]]);
+        if (!take) return;
         setBusy(`Saving scene ${current + 1}…`);
-        await save(clip);
+        await save(take);
         done = `Scene ${current + 1}.`;
       } else {
         setBusy('Saving clips…');
-        await saveClips(clips, exported.current, save);
-        done = `${clips.length} separate ${clips.length === 1 ? 'clip' : 'clips'}.`;
+        await saveClips(takes, exported.current, save);
+        done = `${takes.length} separate ${takes.length === 1 ? 'clip' : 'clips'}.`;
       }
       setBusy(null);
       Alert.alert('Saved to Photos', done);
     } catch (e) {
       setBusy(null);
-      const some = kind === 'clips' && clips.some((c) => exported.current.has(c));
+      const some = kind === 'clips' && someSaved(takes, exported.current);
       const left = some
         ? 'Some clips are already in Photos. Try again to save the rest.'
         : 'Your takes are still here. Try again.';
@@ -637,7 +654,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const locked = editingScene || arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
   const readSec = readingSeconds(scenes[current]?.text ?? '');
-  const takeSec = currentClip ? scenes[current]?.duration : undefined;
+  const takeSec = currentClip ? takeSeconds(scenes[current]) : undefined;
   const dotStates = scenes.map((s, i) =>
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
@@ -687,7 +704,18 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       )}
 
       {playUri ? (
-        <TakePlayer key={playUri} uri={playUri} frame={frame} muted={muted} onToggleSound={() => setMuted((m) => !m)} />
+        <TakePlayer
+          key={playUri}
+          uri={playUri}
+          frame={frame}
+          muted={muted}
+          onToggleSound={() => setMuted((m) => !m)}
+          trim={pending ? pending.trim : scenes[current]?.trim}
+          trimming={trimming}
+          landscape={landscape}
+          onTrimCancel={() => setTrimming(false)}
+          onTrimSave={saveTrim}
+        />
       ) : (
         <Guides
           frame={frame}
@@ -736,7 +764,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           </View>
           <View style={styles.headerRight}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={() => setExportSheet(true)} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={editingScene || arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={editingScene || trimming || arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
           </View>
         </View>
         {playUri ? null : hasScenes && editingScene ? (
@@ -778,10 +806,10 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         {showMicNotice && <MicNotice width={cardWidth} />}
       </View>
 
-      {/* Bottom: record flow. */}
+      {/* Bottom: record flow. The trim box takes its place while trimming. */}
       <View
-        style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }]}
-        onLayout={(e) => setClearBottom(e.nativeEvent.layout.y)}
+        style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }, trimming && styles.hidden]}
+        onLayout={(e) => !trimming && setClearBottom(e.nativeEvent.layout.y)}
       >
         {/* Fixed-height slot so the timer or toast never moves the controls (and the face band edge). */}
         <View style={styles.statusSlot}>
@@ -825,6 +853,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         {pending ? (
           <View style={styles.reviewRow}>
             <Pill label="Retake" a11y="Delete this take and record again" onPress={retake} />
+            <Pill label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
             <Pill
               label={pending.scene < scenes.length - 1 ? `Keep · Scene ${pending.scene + 2} ›` : 'Keep'}
               a11y="Save this take"
@@ -834,6 +863,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           </View>
         ) : watching ? (
           <View style={styles.reviewRow}>
+            <Pill label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
             <Pill label="Done" a11y="Stop watching" active onPress={() => setWatching(null)} />
           </View>
         ) : (
@@ -961,6 +991,7 @@ const styles = StyleSheet.create({
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
   headerRight: { flexDirection: 'row' },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, gap: space(1.5), alignItems: 'center' },
+  hidden: { display: 'none' },
   controlRow: { flexDirection: 'row', alignItems: 'center', width: '100%', paddingHorizontal: space(2) },
   side: { flex: 1, flexDirection: 'row', gap: space(0.5), alignItems: 'center' },
   reviewRow: { flexDirection: 'row', gap: space(1), minHeight: 72, alignItems: 'center' },

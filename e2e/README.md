@@ -20,10 +20,11 @@ scripts/e2e.sh e2e/05-countdown.yaml                                   # one flo
 | `07-takes-safe` | A take under review survives closing the app; adding a scene above a recorded one keeps its take |
 | `08-mic-off` | Microphone refused: the notice shows, hides during a take, and Settings names the resolution really recorded (needs a camera below 4K, like the emulator's) |
 | `09-edit-scene` | Tapping the card: Cancel, Save, no words, everything locked while typing, and Keep take / Remove take when the scene has one |
+| `10-trim` | Trimming a take before and after Keep: Cancel, half a second at least, the trim survives closing the app, saving a trimmed scene, undoing it |
 
 **On a real phone, read this first.** Each flow wipes Cuecard's data (every script and take on the
 phone, including takes never exported) and the run clears it again at the end. Flow 06 leaves 4 videos
-in Photos each run. Rotation is locked to portrait during the run and put back afterwards. Use a test
+and flow 10 leaves 1 in Photos each run. Rotation is locked to portrait during the run and put back afterwards. Use a test
 phone or an emulator.
 
 **On an emulator, start it with both cameras.** An AVD created with no front camera

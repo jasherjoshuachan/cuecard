@@ -7,14 +7,28 @@ import AVFoundation
 /// matches, frames are copied as-is (passthrough: fast, lossless). When they differ, each clip is
 /// rotated with its own tag and fitted into the first clip's frame, which needs a re-encode. So does a
 /// change of microphone (mono to stereo, another sample rate): a copied track would hold two sound
-/// formats, and many players and upload sites play the second one silent.
+/// formats, and many players and upload sites play the second one silent. So does a trimmed clip: a copied
+/// one can only start on a key frame, up to a second early.
 ///
 /// A clip lasts as long as its picture. Sound can run a little longer or shorter; it never leaves a
 /// moment without a picture between two scenes.
 public enum ClipJoin {
-  public static func join(inputs: [String], output: String, completion: @escaping (Result<String, Error>) -> Void) {
+  /// One clip and the part of it to use, in seconds from its first frame. Nil is the clip's own start or end.
+  public struct Input {
+    let path: String
+    let start: Double?
+    let end: Double?
+
+    public init(path: String, start: Double? = nil, end: Double? = nil) {
+      self.path = path
+      self.start = start
+      self.end = end
+    }
+  }
+
+  public static func join(inputs: [Input], output: String, completion: @escaping (Result<String, Error>) -> Void) {
     do {
-      let clips = try inputs.map { try Clip(path: $0) }
+      let clips = try inputs.map { try Clip($0) }
       guard let first = clips.first else { throw JoinError.noInputs }
 
       let composition = AVMutableComposition()
@@ -22,21 +36,21 @@ public enum ClipJoin {
         let videoTrack = composition.addMutableTrack(
           withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
       else { throw JoinError.cannotCreateTrack }
-      let anyAudio = clips.contains { $0.audio != nil }
-      let audioTrack =
-        anyAudio
-        ? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-        : nil
+      // Added with the first sound: an empty sound track makes the export fail.
+      var audioTrack: AVMutableCompositionTrack?
 
       var starts: [CMTime] = []
       var cursor = CMTime.zero
       for clip in clips {
-        let picture = clip.video.timeRange
+        let picture = clip.picture
         try videoTrack.insertTimeRange(picture, of: clip.video, at: cursor)
         if let audio = clip.audio {
           let sound = audio.timeRange.intersection(picture)
           if sound.duration > .zero {
             let offset = CMTimeSubtract(sound.start, picture.start)
+            audioTrack =
+              audioTrack
+              ?? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             try audioTrack?.insertTimeRange(sound, of: audio, at: CMTimeAdd(cursor, offset))
           }
         }
@@ -46,7 +60,7 @@ public enum ClipJoin {
 
       let oneSoundFormat = Set(clips.compactMap { $0.soundFormat }).count <= 1
       let uniform =
-        oneSoundFormat
+        oneSoundFormat && !clips.contains { $0.trimmed }
         && clips.allSatisfy { $0.transform == first.transform && $0.naturalSize == first.naturalSize }
       let preset: String
       var videoComposition: AVMutableVideoComposition?
@@ -79,9 +93,10 @@ public enum ClipJoin {
       export.outputURL = outURL
       export.outputFileType = outURL.pathExtension.lowercased() == "mov" ? .mov : .mp4
       export.videoComposition = videoComposition
-      if !oneSoundFormat, let audioTrack {
+      if !uniform, let audioTrack {
         // Without a volume set (1 is unchanged), the export re-encodes the picture but still copies the
-        // sound, both formats and all.
+        // sound: both formats and all, and in whole packets, so each trimmed clip adds a little sound that
+        // players without edit list support play late.
         let volume = AVMutableAudioMixInputParameters(track: audioTrack)
         volume.setVolume(1, at: .zero)
         let mix = AVMutableAudioMix()
@@ -113,15 +128,25 @@ public enum ClipJoin {
     let audio: AVAssetTrack?
     let transform: CGAffineTransform
     let naturalSize: CGSize
+    /// The part of the picture to use.
+    let picture: CMTimeRange
+    let trimmed: Bool
 
-    init(path: String) throws {
-      let asset = AVURLAsset(url: ClipJoin.fileURL(path))
-      guard let video = asset.tracks(withMediaType: .video).first else { throw JoinError.noVideo(path) }
+    init(_ input: Input) throws {
+      let asset = AVURLAsset(url: ClipJoin.fileURL(input.path))
+      guard let video = asset.tracks(withMediaType: .video).first else { throw JoinError.noVideo(input.path) }
       self.asset = asset
       self.video = video
       self.audio = asset.tracks(withMediaType: .audio).first
       self.transform = video.preferredTransform
       self.naturalSize = video.naturalSize
+      self.trimmed = input.start != nil || input.end != nil
+      let whole = video.timeRange
+      let start = input.start.map { CMTime(seconds: $0, preferredTimescale: 600) } ?? whole.start
+      let end = input.end.map { CMTime(seconds: $0, preferredTimescale: 600) } ?? whole.end
+      let part = CMTimeRange(start: start, end: CMTimeMaximum(start, end)).intersection(whole)
+      guard part.duration > .zero else { throw JoinError.emptyTrim }
+      self.picture = part
     }
 
     /// Codec, sample rate and channels, or nil without sound.
@@ -155,6 +180,7 @@ public enum ClipJoin {
 
   enum JoinError: LocalizedError {
     case noInputs
+    case emptyTrim
     case exportFailed
     case cannotCreateTrack
     case cannotExport
@@ -163,6 +189,7 @@ public enum ClipJoin {
     var errorDescription: String? {
       switch self {
       case .noInputs: return "No clips to join"
+      case .emptyTrim: return "The trimmed part is outside the take"
       case .exportFailed: return "Export failed"
       case .cannotCreateTrack: return "Could not create the video track"
       case .cannotExport: return "Could not start the export"

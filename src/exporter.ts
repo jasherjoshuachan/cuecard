@@ -2,9 +2,16 @@
 // imports, so it can be unit tested.
 import type { Scene } from './project';
 import { clock } from './timing.ts'; // with .ts, so Node can run the tests
+import { takeSeconds, type Trim } from './trim.ts';
 
 /** 'full': every take joined into one video. 'scene': the open scene's take. 'clips': every take on its own. */
 export type ExportKind = 'full' | 'scene' | 'clips';
+
+/** One take to save: its file name and the part to use. */
+export type Take = { clip: string; trim?: Trim };
+
+/** The scenes' takes, in order. */
+export const takesOf = (scenes: Scene[]): Take[] => scenes.flatMap(({ clip, trim }) => (clip ? [{ clip, trim }] : []));
 
 export type ExportRow = { kind: ExportKind; title: string; detail: string; length?: string; disabled?: boolean };
 
@@ -13,7 +20,8 @@ export function exportRows(scenes: Scene[], current: number): ExportRow[] {
   const takes = scenes.filter((s) => s.clip);
   const here = scenes[current]?.clip ? scenes[current] : undefined;
   // Takes from early versions have no stored length: no total then, rather than a wrong one.
-  const total = takes.every((s) => s.duration) ? clock(takes.reduce((sum, s) => sum + (s.duration ?? 0), 0)) : undefined;
+  const total = takes.every(takeSeconds) ? clock(takes.reduce((sum, s) => sum + (takeSeconds(s) ?? 0), 0)) : undefined;
+  const hereSeconds = here && takeSeconds(here);
   const n = takes.length;
   const full = `${n === scenes.length ? 'All ' : ''}${n} scenes as one video`;
   return [
@@ -22,7 +30,7 @@ export function exportRows(scenes: Scene[], current: number): ExportRow[] {
       kind: 'scene',
       title: 'This scene only',
       detail: here ? `Scene ${current + 1}` : `Scene ${current + 1} has no take yet`,
-      length: here?.duration ? clock(here.duration) : undefined,
+      length: hereSeconds ? clock(hereSeconds) : undefined,
       disabled: !here,
     },
     { kind: 'clips', title: 'Separate clips', detail: n === 1 ? '1 clip' : `${n} clips, one per scene`, length: total },
@@ -40,15 +48,22 @@ export function leftOutNote(scenes: Scene[]): string | undefined {
   return `${start} Scenes ${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]} are left out.`;
 }
 
+/** Names a take and its trim, so a take trimmed again after a failed try is saved again. */
+const keyOf = ({ clip, trim }: Take) => (trim ? `${clip} ${trim.start}-${trim.end}` : clip);
+
+/** True when a failed try already put some of these takes in Photos. */
+export const someSaved = (takes: Take[], saved: Set<string>) => takes.some((t) => saved.has(keyOf(t)));
+
 /**
- * Saves every clip. `saved` lists the ones an earlier, failed try already put in Photos, so trying again adds
- * no copies. A finished export takes its own clips off it: exporting again on purpose saves everything again.
+ * Saves every take. `saved` lists the ones an earlier, failed try already put in Photos, so trying again adds
+ * no copies. A finished export takes its own takes off it: exporting again on purpose saves everything again.
  */
-export async function saveClips(clips: string[], saved: Set<string>, save: (clip: string) => Promise<unknown>): Promise<void> {
-  for (const clip of clips) {
-    if (saved.has(clip)) continue;
-    await save(clip);
-    saved.add(clip);
+export async function saveClips(takes: Take[], saved: Set<string>, save: (take: Take) => Promise<unknown>): Promise<void> {
+  for (const take of takes) {
+    if (saved.has(keyOf(take))) continue;
+    await save(take);
+    saved.add(keyOf(take));
   }
-  clips.forEach((clip) => saved.delete(clip));
+  // Whatever the trim was: a take saved whole by the failed try, then trimmed, leaves nothing behind.
+  for (const key of [...saved]) if (takes.some(({ clip }) => key === clip || key.startsWith(`${clip} `))) saved.delete(key);
 }

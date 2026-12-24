@@ -61,4 +61,41 @@ check "long sound: no gap in the picture (${gap}s), length follows the picture (
 "$work/join" "$work/silent.mp4" "$work/upright.mp4" "$work/upright.mp4" >/dev/null
 check "no audio anywhere: no empty audio track" "! probe '$work/silent.mp4' | grep -q '\"codec_type\": \"audio\"'"
 
+# A trimmed take starts and ends on the exact moment, not on the key frame before it. The clip has one key
+# frame, at 0, and is red, then green from 0.7 s, then blue from 2.2 s.
+ffmpeg -v error -y -f lavfi -i "color=c=red:size=1920x1080:rate=30:duration=0.7" -f lavfi -i "color=c=green:size=1920x1080:rate=30:duration=1.5" \
+  -f lavfi -i "color=c=blue:size=1920x1080:rate=30:duration=0.8" -f lavfi -i "sine=frequency=440:duration=3" \
+  -filter_complex "[0][1][2]concat=n=3:v=1[v]" -map "[v]" -map 3:a -c:v libx264 -g 300 -pix_fmt yuv420p -c:a aac "$work/rgb.mp4"
+colours() { # every frame's colour in order, repeats dropped; edit lists ignored, as some upload sites do
+  ffmpeg -v error -ignore_editlist 1 -i "$1" -vf scale=1:1 -f rawvideo -pix_fmt rgb24 - | python3 -c '
+import sys
+d=sys.stdin.buffer.read(); out=[]
+for i in range(0,len(d),3):
+    c="RGB"[max(range(3),key=lambda k:d[i+k])]
+    if not out or out[-1]!=c: out.append(c)
+print("".join(out))'
+}
+"$work/join" "$work/cut.mp4" "$work/rgb.mp4@0.7-2.2" >/dev/null
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/cut.mp4"); c=$(colours "$work/cut.mp4")
+check "trimmed take: only the kept part is in the file ($c), length ${len}s" "[ '$c' = G ] && python3 -c 'import sys;assert abs(float(sys.argv[1])-1.5)<0.07' $len"
+"$work/join" "$work/cut2.mp4" "$work/rgb.mp4@0.7-2.2" "$work/rgb.mp4" "$work/rgb.mp4@0-0.7" >/dev/null
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/cut2.mp4"); c=$(colours "$work/cut2.mp4")
+check "trimmed and whole takes joined: in order ($c), length ${len}s" "[ '$c' = GRGBR ] && python3 -c 'import sys;assert abs(float(sys.argv[1])-5.2)<0.1' $len"
+v=$(db "$work/cut2.mp4" 0.2)
+check "trimmed take: sound kept ($v dB)" "python3 -c 'import sys;assert float(sys.argv[1])>-40' '$v'"
+# The sound stops after 1 s, and the trim keeps only what comes after it.
+ffmpeg -v error -y -f lavfi -i "color=c=red:size=1920x1080:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=1" \
+  -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -c:a aac "$work/quiet.mp4"
+"$work/join" "$work/quietcut.mp4" "$work/quiet.mp4@2-3" >/dev/null || true
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/quietcut.mp4" || echo 0)
+check "trim past the end of the sound: still saved (${len}s)" "python3 -c 'import sys;assert abs(float(sys.argv[1])-1)<0.07' $len"
+# Eight trims in a row: the sound stays with the picture even in players that ignore edit lists.
+many=(); for i in 1 2 3 4 5 6 7 8; do many+=("$work/rgb.mp4@0.71-1.24"); done
+"$work/join" "$work/many.mp4" "${many[@]}" >/dev/null
+drift=$(for s in v a; do ffprobe -v error -ignore_editlist 1 -select_streams $s -show_entries packet=duration_time -of csv=p=0 "$work/many.mp4" | tr -d , | awk '{t+=$1}END{print t}'; done | paste -sd' ' - | awk '{print $2-$1}')
+check "eight trimmed takes: sound no longer than the picture (${drift}s over)" "python3 -c 'import sys;assert abs(float(sys.argv[1]))<0.1' $drift"
+"$work/join" "$work/tagcut.mp4" "$work/tagged.mp4@0.5-1.5" >/dev/null
+j=$(probe "$work/tagcut.mp4")
+check "trimmed take with a rotation tag: upright 1080x1920" "python3 -c 'import json,sys;d=json.loads(sys.argv[1]);v=[s for s in d[\"streams\"] if s[\"codec_type\"]==\"video\"][0];assert (v[\"width\"],v[\"height\"])==(1080,1920),v' '$j'"
+
 exit $fail
