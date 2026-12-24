@@ -51,7 +51,17 @@ class CuecardTestCase: XCTestCase {
   /// Records about 2.5 s with the on-screen button and leaves the take under review.
   func recordTake() {
     tap("Start recording")
-    guard button("Stop recording").waitForExistence(timeout: 8) else {
+    var started = button("Stop recording").waitForExistence(timeout: 4)
+    if !started {
+      // Seen on the XR right after the script editor closed: the device log showed the tap reach the
+      // app's window with the button enabled and the camera running, yet the press handler never ran
+      // (no haptic, no record request). Tap once more and say so in the log: if the second tap works
+      // the first touch was lost, if not the app itself is stuck.
+      print("CUECARD-NOTE: first Start recording tap did nothing; tapping again")
+      tap("Start recording")
+      started = button("Stop recording").waitForExistence(timeout: 8)
+    }
+    guard started else {
       return XCTFail("recording did not start. On screen:\n\(app.debugDescription)")
     }
     Thread.sleep(forTimeInterval: 2.5)
