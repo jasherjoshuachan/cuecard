@@ -37,7 +37,12 @@ final class LookTests: CuecardTestCase {
     see("Locks at the next take")
     closeSettings()
 
-    keepTake()
+    startTake()
+    tap("Stop recording")
+    guard button("Save this take").waitForExistence(timeout: 10) else {
+      return XCTFail("the take did not come up for review. On screen:\n\(app.debugDescription)")
+    }
+    tap("Save this take")
     see("Scene 2 of 2, 1 of 2 recorded")
     openSettings()
     see("Look locked from this script’s first take")

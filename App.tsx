@@ -716,6 +716,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   // camera switch the controller can still be the old camera for a moment, so wait up to 2 s for the new one.
   const lookKey = `${position}:${device?.id}:${lookHere ? JSON.stringify(lookHere) : ''}`;
   useEffect(() => {
+    // A take that just saved the look already locked the camera; setting it again while the recorder
+    // starts can stop the take from finishing.
+    if (isRecording.current || starting.current) return;
     let tries = 0;
     const t = setInterval(() => {
       const c = camera.current?.controller;
