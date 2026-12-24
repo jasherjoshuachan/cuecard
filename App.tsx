@@ -34,6 +34,7 @@ import ClipJoiner from './modules/clip-joiner';
 import { recordedCount, sceneHeaderLabel } from './src/a11y';
 import { type Capture, fpsNote, resolutionNote } from './src/captureNote';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
+import { ExportSheet } from './src/components/ExportSheet';
 import { Guides } from './src/components/Guides';
 import { MicNotice } from './src/components/MicNotice';
 import { ScriptCard } from './src/components/ScriptCard';
@@ -41,7 +42,7 @@ import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
-import { exportClips } from './src/exporter';
+import { type ExportKind, saveClips } from './src/exporter';
 import { faceBand } from './src/faceBand';
 import { videoFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
@@ -177,6 +178,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   const [sheet, setSheet] = useState(false);
   const [list, setList] = useState(false);
+  const [exportSheet, setExportSheet] = useState(false);
   // 'edit' edits the open script, 'new' pastes a new one.
   const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
   const [recording, setRecordingState] = useState(false);
@@ -188,7 +190,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   };
   // Seconds left in the 3-2-1 before recording, or null when no countdown is running.
   const [count, setCount] = useState<number | null>(null);
-  // True while the Scripts list slides away before the editor opens (iOS), so nothing can record meanwhile.
+  // True while a sheet slides away before the next step opens (iOS), so nothing can record meanwhile.
   const [handoff, setHandoff] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   // Starts with the take that was still under review when the app was closed, if there is one.
@@ -370,7 +372,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     if (count === 0) {
       setCount(null);
       // Only start if the camera screen is still live and nothing else took over meanwhile.
-      if (!isRecording.current && appActive && !editor && !list && !handoff && !sheet && !pending && !watching && busy === null) {
+      if (!isRecording.current && appActive && !editor && !list && !handoff && !sheet && !exportSheet && !pending && !watching && busy === null) {
         startRecording();
       }
       return;
@@ -465,8 +467,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   };
 
   const openScript = (id: string) => setLib((l) => ({ ...l, active: id }));
-  // iOS can drop a modal that opens while another is still sliding away, so wait for the list to go.
-  const afterListCloses = (fn: () => void) => setTimeout(fn, Platform.OS === 'ios' ? 450 : 0);
+  // iOS can drop a modal that opens while another is still sliding away, so wait for the first to go.
+  const afterSheetCloses = (fn: () => void) => setTimeout(fn, Platform.OS === 'ios' ? 450 : 0);
 
   const deleteScript = (id: string) => {
     const { lib: next, dropped } = removeScript(lib, id);
@@ -478,7 +480,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const exported = useRef(new Set<string>());
   // Joined videos left behind when the app was closed during an export.
   useEffect(clearExports, []);
-  const runExport = async () => {
+  const runExport = async (kind: ExportKind) => {
     const clips = scenes.map((s) => s.clip).filter((c): c is string => !!c);
     const perm = await requestPermissionsAsync(true);
     if (!perm.granted) {
@@ -488,55 +490,55 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       ]);
       return;
     }
+    const save = (clip: string) => Asset.create(clipUri(clip));
     try {
-      setBusy('Saving clips…');
-      await exportClips(clips, exported.current, {
-        saveClip: (c) => Asset.create(clipUri(c)),
-        join: (cs) => {
-          setBusy('Joining scenes…');
-          return ClipJoiner.join(cs.map(clipUri), joinedOutputUri());
-        },
-        saveJoined: (uri) => Asset.create(uri),
-      });
+      let done: string;
+      if (kind === 'full') {
+        setBusy('Making the full video…');
+        // One take is already the whole video: nothing to join.
+        if (clips.length === 1) await save(clips[0]);
+        else await Asset.create(await ClipJoiner.join(clips.map(clipUri), joinedOutputUri()));
+        done = `The full video, ${clips.length} ${clips.length === 1 ? 'scene' : 'scenes'}.`;
+      } else if (kind === 'scene') {
+        const clip = scenes[current].clip;
+        if (!clip) return;
+        setBusy(`Saving scene ${current + 1}…`);
+        await save(clip);
+        done = `Scene ${current + 1}.`;
+      } else {
+        setBusy('Saving clips…');
+        await saveClips(clips, exported.current, save);
+        done = `${clips.length} separate ${clips.length === 1 ? 'clip' : 'clips'}.`;
+      }
       setBusy(null);
-      Alert.alert(
-        'Saved to Photos',
-        clips.length > 1 ? `${clips.length} clips and one joined video.` : '1 clip.',
-      );
+      Alert.alert('Saved to Photos', done);
     } catch (e) {
       setBusy(null);
-      const left = clips.every((c) => exported.current.has(c))
-        ? 'Your clips are in Photos. Only the joined video is missing. Try again.'
-        : 'Your clips are still here. Try again.';
+      const some = kind === 'clips' && clips.some((c) => exported.current.has(c));
+      const left = some
+        ? 'Some clips are already in Photos. Try again to save the rest.'
+        : 'Your takes are still here. Try again.';
       Alert.alert('Export failed', `${(e as Error).message}\n\n${left}`);
     } finally {
       clearExports();
     }
   };
-  // The busy screen only covers the button once Photos access is answered: ignore a second tap until then, or
-  // the first export's clean-up could delete the second one's joined video.
+  // One export at a time: the first one's clean-up would delete the second one's joined video.
   const exporting = useRef(false);
-  const doExport = async () => {
-    if (exporting.current) return;
+  const pickExport = (kind: ExportKind) => {
+    if (exporting.current || !exportSheet) return;
     exporting.current = true;
-    try {
-      await runExport();
-    } finally {
-      exporting.current = false;
-    }
-  };
-
-  const exportAll = () => {
-    const missing = scenes.filter((s) => !s.clip).length;
-    if (missing === 0) return doExport();
-    Alert.alert(
-      `${missing} ${missing === 1 ? 'scene is' : 'scenes are'} not recorded`,
-      `Export the ${scenes.length - missing} you have?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Export', onPress: doExport },
-      ],
-    );
+    setExportSheet(false);
+    setHandoff(true);
+    // An alert that opens while the sheet slides away can be lost on iPhone.
+    afterSheetCloses(async () => {
+      setHandoff(false);
+      try {
+        await runExport(kind);
+      } finally {
+        exporting.current = false;
+      }
+    });
   };
 
   // Pinch to zoom, without extra gesture libraries.
@@ -562,7 +564,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
   useCaptureButtons(
-    appActive && !editor && !list && !handoff && !sheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    appActive && !editor && !list && !handoff && !sheet && !exportSheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
     () => (recording ? stopRecording() : beginRecording()),
   );
 
@@ -667,8 +669,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             />
           </View>
           <View style={styles.headerRight}>
-            <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={exportAll} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={arming || recording || count !== null} onPress={() => setSheet(true)} />
+            <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={() => setExportSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={arming || recording || count !== null || handoff} onPress={() => setSheet(true)} />
           </View>
         </View>
         {playUri ? null : hasScenes ? (
@@ -815,6 +817,14 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         textSize={script ? script.textSize : null}
         onTextSize={(n) => update({ textSize: n })}
       />
+      <ExportSheet
+        visible={exportSheet}
+        scenes={scenes}
+        current={current}
+        landscape={landscape}
+        onClose={() => setExportSheet(false)}
+        onPick={pickExport}
+      />
       <ScriptList
         visible={list}
         scripts={lib.scripts}
@@ -828,7 +838,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           openScript(id);
           setList(false);
           setHandoff(true);
-          afterListCloses(() => {
+          afterSheetCloses(() => {
             setEditor('edit');
             setHandoff(false);
           });
@@ -836,7 +846,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         onNew={() => {
           setList(false);
           setHandoff(true);
-          afterListCloses(() => {
+          afterSheetCloses(() => {
             setEditor('new');
             setHandoff(false);
           });

@@ -17,7 +17,7 @@ No account, no cloud, no AI, no ads. Everything stays on your phone.
 - Safe-zone guides for Reels, TikTok, Shorts and LinkedIn (or all at once), YouTube in landscape
 - Face band guide, adjustable text size, mirrored text for teleprompter glass
 - Portrait and landscape
-- Exports each scene plus one joined video to Photos / Gallery
+- Saves to Photos / Gallery what you pick: the full video, one scene, or a separate clip per scene
 
 Splitting rules: a line like `Scene 1` (or `scene 2:`) starts a scene. With no such lines, blank
 lines split the scenes.
