@@ -8,16 +8,16 @@ type Props = {
   size: number;
   mirror: boolean;
   width: number;
+  /** Lines shown before the card scrolls. */
+  lines?: number;
 };
 
-const MAX_LINES = 4;
-
-/** The cue card: one scene's words, static, under the lens. Scrolls by finger past 4 lines. */
-export function ScriptCard({ index, total, text, size, mirror, width }: Props) {
+/** The cue card: one scene's words, static, under the lens. Scrolls by finger past `lines`. */
+export function ScriptCard({ index, total, text, size, mirror, width, lines = 4 }: Props) {
   const lineHeight = Math.round(size * 1.3);
   return (
     <View style={[styles.card, { width }]} accessibilityRole="text" accessibilityLabel={`Scene ${index + 1} of ${total}. ${text}`}>
-      <ScrollView style={{ maxHeight: lineHeight * MAX_LINES }} showsVerticalScrollIndicator>
+      <ScrollView style={{ maxHeight: lineHeight * lines }} showsVerticalScrollIndicator>
         <Text style={[styles.script, { fontSize: size, lineHeight }, mirror && styles.mirror]}>{text}</Text>
       </ScrollView>
     </View>

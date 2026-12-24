@@ -18,6 +18,7 @@ scripts/e2e.sh e2e/05-countdown.yaml                                   # one flo
 | `05-countdown` | Countdown setting, cancel, Watch disabled while counting, volume keys through the countdown |
 | `06-export` | Every scene kept, then export of the clips and one joined video to Photos |
 | `07-takes-safe` | A take under review survives closing the app; adding a scene above a recorded one keeps its take |
+| `08-mic-off` | Microphone refused: the notice shows, hides during a take, and Settings names the resolution really recorded (needs a camera below 4K, like the emulator's) |
 
 **On a real phone, read this first.** Each flow wipes Cuecard's data (every script and take on the
 phone, including takes never exported) and the run clears it again at the end. Flow 06 leaves 3 videos

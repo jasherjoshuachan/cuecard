@@ -32,8 +32,10 @@ import {
 import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
 import { recordedCount, sceneHeaderLabel } from './src/a11y';
+import { type Capture, fpsNote, resolutionNote } from './src/captureNote';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
 import { Guides } from './src/components/Guides';
+import { MicNotice } from './src/components/MicNotice';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
@@ -102,10 +104,11 @@ function PermissionGate() {
       </View>
     );
   }
-  return <RecorderScreen micGranted={micPerm.hasPermission} />;
+  // Not before the user has answered the first question, or the notice would flash behind it.
+  return <RecorderScreen micGranted={micPerm.hasPermission} micOff={asked && !micPerm.hasPermission} />;
 }
 
-function RecorderScreen({ micGranted }: { micGranted: boolean }) {
+function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: boolean }) {
   const { width: W, height: H } = useWindowDimensions();
   const landscape = W > H;
   const frame = useMemo(() => videoFrame(W, H), [W, H]);
@@ -213,6 +216,22 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     enableAudio: micGranted,
     fileType: 'mp4',
   });
+
+  // What the camera really records, for the notes in Settings.
+  const [capture, setCapture] = useState<Capture>({});
+  useEffect(() => {
+    if (!sheet) return;
+    // The camera has no event for its picture size and needs a moment after a change, so look while the sheet is open.
+    const look = () => {
+      const size = videoOutput.currentResolution;
+      setCapture((was) =>
+        was.size?.width === size?.width && was.size?.height === size?.height ? was : { ...was, size },
+      );
+    };
+    look();
+    const t = setInterval(look, 500);
+    return () => clearInterval(t);
+  }, [sheet, videoOutput]);
 
   useEffect(() => {
     if (!recording) return;
@@ -459,7 +478,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
   const exported = useRef(new Set<string>());
   // Joined videos left behind when the app was closed during an export.
   useEffect(clearExports, []);
-  const doExport = async () => {
+  const runExport = async () => {
     const clips = scenes.map((s) => s.clip).filter((c): c is string => !!c);
     const perm = await requestPermissionsAsync(true);
     if (!perm.granted) {
@@ -492,6 +511,18 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
       Alert.alert('Export failed', `${(e as Error).message}\n\n${left}`);
     } finally {
       clearExports();
+    }
+  };
+  // The busy screen only covers the button once Photos access is answered: ignore a second tap until then, or
+  // the first export's clean-up could delete the second one's joined video.
+  const exporting = useRef(false);
+  const doExport = async () => {
+    if (exporting.current) return;
+    exporting.current = true;
+    try {
+      await runExport();
+    } finally {
+      exporting.current = false;
     }
   };
 
@@ -545,6 +576,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
   const cardWidth = Math.min(frame.width - space(4), landscape ? frame.width * 0.6 : 560);
+  const showMicNotice = micOff && !recording && !playUri;
   const mm = Math.floor(elapsed / 60);
   const ss = Math.floor(elapsed % 60)
     .toString()
@@ -565,6 +597,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
           isActive={cameraOn && !editor && !list && !handoff && !playUri}
           device={device}
           outputs={[videoOutput]}
+          onSessionConfigSelected={(c) => setCapture((was) => ({ ...was, fps: c.selectedFPS }))}
           constraints={[{ fps: Math.min(settings.fps, maxFps || 30) }, { resolutionBias: videoOutput }]}
           zoom={zoom}
           exposure={exposureRange ? exposure : undefined}
@@ -640,12 +673,16 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         </View>
         {playUri ? null : hasScenes ? (
           <ScriptCard
+            // A new card per scene, so each one opens at its first line, not where the last one was scrolled to.
+            key={`${script?.id}-${current}`}
             index={current}
             total={scenes.length}
             text={scenes[current].text}
             size={script?.textSize ?? scriptSize.default}
             mirror={settings.mirrorText}
             width={cardWidth}
+            // A landscape phone is short: a full card plus the notice would run into the controls.
+            lines={landscape && showMicNotice ? 2 : 4}
           />
         ) : (
           <Pressable
@@ -657,6 +694,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
             <Text style={styles.emptyText}>Start each scene with “Scene 1”, “Scene 2”…</Text>
           </Pressable>
         )}
+        {showMicNotice && <MicNotice width={cardWidth} />}
       </View>
 
       {/* Bottom: record flow. */}
@@ -687,7 +725,7 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
               </Text>
             </Pressable>
           )}
-          {!saved && !playUri && !recording && readSec > 0 && (
+          {!saved && !playUri && !recording && readSec > 0 && !(landscape && showMicNotice) && (
             <View style={styles.toast}>
               <Text style={styles.info} maxFontSizeMultiplier={1.2}>
                 ~{formatDuration(readSec)} to read{takeSec ? ` · take ${formatDuration(takeSec)}` : ''}
@@ -771,7 +809,8 @@ function RecorderScreen({ micGranted }: { micGranted: boolean }) {
         exposure={exposure}
         exposureRange={exposureRange}
         onExposure={setExposure}
-        maxFps={maxFps}
+        resolutionNote={resolutionNote(settings, maxFps, capture)}
+        fpsNote={fpsNote(settings, maxFps, capture)}
         landscape={landscape}
         textSize={script ? script.textSize : null}
         onTextSize={(n) => update({ textSize: n })}
