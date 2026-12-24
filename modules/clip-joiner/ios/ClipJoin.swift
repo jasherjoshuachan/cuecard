@@ -5,7 +5,12 @@ import AVFoundation
 /// iPhone clips store their rotation as a tag (preferredTransform) instead of rotating pixels, and
 /// scenes can differ (portrait vs landscape, front vs back camera, 1080p vs 4K). When every clip
 /// matches, frames are copied as-is (passthrough: fast, lossless). When they differ, each clip is
-/// rotated with its own tag and fitted into the first clip's frame, which needs a re-encode.
+/// rotated with its own tag and fitted into the first clip's frame, which needs a re-encode. So does a
+/// change of microphone (mono to stereo, another sample rate): a copied track would hold two sound
+/// formats, and many players and upload sites play the second one silent.
+///
+/// A clip lasts as long as its picture. Sound can run a little longer or shorter; it never leaves a
+/// moment without a picture between two scenes.
 public enum ClipJoin {
   public static func join(inputs: [String], output: String, completion: @escaping (Result<String, Error>) -> Void) {
     do {
@@ -26,18 +31,23 @@ public enum ClipJoin {
       var starts: [CMTime] = []
       var cursor = CMTime.zero
       for clip in clips {
-        let range = CMTimeRange(start: .zero, duration: clip.duration)
-        try videoTrack.insertTimeRange(range, of: clip.video, at: cursor)
+        let picture = clip.video.timeRange
+        try videoTrack.insertTimeRange(picture, of: clip.video, at: cursor)
         if let audio = clip.audio {
-          try audioTrack?.insertTimeRange(range, of: audio, at: cursor)
+          let sound = audio.timeRange.intersection(picture)
+          if sound.duration > .zero {
+            let offset = CMTimeSubtract(sound.start, picture.start)
+            try audioTrack?.insertTimeRange(sound, of: audio, at: CMTimeAdd(cursor, offset))
+          }
         }
         starts.append(cursor)
-        cursor = CMTimeAdd(cursor, clip.duration)
+        cursor = CMTimeAdd(cursor, picture.duration)
       }
 
-      let uniform = clips.allSatisfy {
-        $0.transform == first.transform && $0.naturalSize == first.naturalSize
-      }
+      let oneSoundFormat = Set(clips.compactMap { $0.soundFormat }).count <= 1
+      let uniform =
+        oneSoundFormat
+        && clips.allSatisfy { $0.transform == first.transform && $0.naturalSize == first.naturalSize }
       let preset: String
       var videoComposition: AVMutableVideoComposition?
       if uniform {
@@ -69,6 +79,15 @@ public enum ClipJoin {
       export.outputURL = outURL
       export.outputFileType = outURL.pathExtension.lowercased() == "mov" ? .mov : .mp4
       export.videoComposition = videoComposition
+      if !oneSoundFormat, let audioTrack {
+        // Without a volume set (1 is unchanged), the export re-encodes the picture but still copies the
+        // sound, both formats and all.
+        let volume = AVMutableAudioMixInputParameters(track: audioTrack)
+        volume.setVolume(1, at: .zero)
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [volume]
+        export.audioMix = mix
+      }
       export.exportAsynchronously {
         withExtendedLifetime(clips) {}  // keep source assets alive until the export is done
         if export.status == .completed {
@@ -90,7 +109,6 @@ public enum ClipJoin {
   struct Clip {
     /// Held for the whole join: a track does not keep its asset alive, and export reads from it.
     let asset: AVURLAsset
-    let duration: CMTime
     let video: AVAssetTrack
     let audio: AVAssetTrack?
     let transform: CGAffineTransform
@@ -100,11 +118,18 @@ public enum ClipJoin {
       let asset = AVURLAsset(url: ClipJoin.fileURL(path))
       guard let video = asset.tracks(withMediaType: .video).first else { throw JoinError.noVideo(path) }
       self.asset = asset
-      self.duration = asset.duration
       self.video = video
       self.audio = asset.tracks(withMediaType: .audio).first
       self.transform = video.preferredTransform
       self.naturalSize = video.naturalSize
+    }
+
+    /// Codec, sample rate and channels, or nil without sound.
+    var soundFormat: [Double]? {
+      guard let format = audio?.formatDescriptions.first,
+        let d = CMAudioFormatDescriptionGetStreamBasicDescription(format as! CMAudioFormatDescription)?.pointee
+      else { return nil }
+      return [Double(d.mFormatID), d.mSampleRate, Double(d.mChannelsPerFrame)]
     }
 
     /// Size of the picture as it is meant to be seen (after its rotation tag).
