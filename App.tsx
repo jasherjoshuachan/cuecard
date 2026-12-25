@@ -834,6 +834,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         />
       )}
 
+      {/* The video is smaller while trimming: hide the paused camera picture behind it. */}
+      {trimming && between && <View style={[frameBox, { backgroundColor: colors.background }]} />}
       {playUri ? (
         <TakePlayer
           key={playUri}
