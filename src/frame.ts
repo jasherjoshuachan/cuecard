@@ -68,6 +68,14 @@ export function cameraLayout(screenW: number, screenH: number, safe: { top: numb
   return { frame: { x, y, width, height }, between: true, edge, chip: chipWidth(screenW, edge), buttonBottom, buttonGap: buttonTop - y - height };
 }
 
+/**
+ * How far black must reach around the video, over the camera: an Android preview can be 4:3, wider than the box
+ * (a tenth of the video's long side on each side), and anywhere the video leaves the screen uncovered it would show.
+ */
+export function surroundWidth({ x, y, width, height }: Rect): number {
+  return Math.ceil(Math.max(x, y, Math.max(width, height) / 10));
+}
+
 /** The video while its take is trimmed: a little smaller, so the trim box fits under it instead of over its edge. */
 export function trimFrame({ frame, between }: CameraLayout): Rect {
   if (!between) return frame;
