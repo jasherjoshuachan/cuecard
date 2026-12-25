@@ -39,7 +39,7 @@ Apple's or Google's privacy policy covers those copies.
 
 Everything stays until you delete it.
 
-- **One take:** tap Retake, or change the scene's words and choose Remove take.
+- **One take:** record the scene again and keep the new take, or change the scene's words and choose Remove take.
 - **A script and its takes:** delete the script in the script list.
 - **Everything in the app:** delete the app from your phone.
 - **Exported videos:** delete them in Photos or your gallery. Deleting Cuecard doesn't remove them.
