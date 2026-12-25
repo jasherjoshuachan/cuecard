@@ -15,7 +15,7 @@ SHOTS = [
 # canvas, card (top, height), headline size, phone (top, width), corner radius
 LAYOUT = {
     'play': dict(w=1080, h=1920, ct=56, ch=300, fs=80, pt=330, pw=680, r=64),
-    'ios': dict(w=1206, h=2622, ct=84, ch=400, fs=98, pt=440, pw=960, r=104),
+    'ios': dict(w=1206, h=2622, ct=84, ch=400, fs=92, pt=440, pw=960, r=104),
 }
 BASE = '*{box-sizing:border-box;margin:0}body{font-family:Inter,system-ui,sans-serif;background:%s;overflow:hidden;position:relative;-webkit-font-smoothing:antialiased}' % RED
 
