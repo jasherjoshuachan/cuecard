@@ -23,6 +23,9 @@ final class StoreShotTests: CuecardTestCase {
   }
 
   func testStoreShots() {
+    // From the home screen, so the status bar has no "back to" link to the last app.
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 1)
     app.launch()
     let title = app.textFields.firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: 15), "the script editor did not open")
@@ -50,7 +53,7 @@ final class StoreShotTests: CuecardTestCase {
     see("Scene 2 of 4, 1 of 4 recorded")
     startTake()
     shot("2-recording")
-    tap("Stop recording")
+    stopTake()
     tap("Save this take")
 
     see("Scene 3 of 4, 2 of 4 recorded")

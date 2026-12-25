@@ -75,8 +75,24 @@ class CuecardTestCase: XCTestCase {
   /// Records about 2.5 s with the on-screen button and leaves the take under review.
   func recordTake() {
     startTake()
+    stopTake()
+  }
+
+  /// Taps Stop recording and waits for the take under review.
+  func stopTake() {
     tap("Stop recording")
-    XCTAssertTrue(button("Save this take").waitForExistence(timeout: 8))
+    if button("Save this take").waitForExistence(timeout: 8) { return }
+    // Seen once on the XR (25 Dec 2026, back camera): the tap was sent and the take ran on. Tap once more to tell
+    // the causes apart: a second tap that works means the first was lost; the app ignores it while a stop hangs.
+    let stop = button("Stop recording")
+    if stop.exists {
+      print("CUECARD-NOTE: still recording 8 s after the Stop recording tap; tapping again")
+      stop.tap()
+    }
+    guard button("Save this take").waitForExistence(timeout: 8) else {
+      return XCTFail("recording did not stop, even after a second tap. On screen:\n\(app.debugDescription)")
+    }
+    print("CUECARD-NOTE: the take reached review late or after the second Stop tap")
   }
 
   func keepTake() {
