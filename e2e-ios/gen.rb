@@ -21,4 +21,7 @@ end
 proj.save
 scheme = Xcodeproj::XCScheme.new
 scheme.add_test_target(target)
+# Xcode films the phone's screen during a run by default. On an iPhone XR, taps went missing with it on while the back
+# camera was in use (TapLossProbe.swift), and it records whatever is on the screen. CUECARD_VIDEO=1 turns it back on.
+scheme.test_action.xml_element.attributes['preferredScreenCaptureFormat'] = 'screenshots' unless ENV['CUECARD_VIDEO']
 scheme.save_as(proj.path, 'CuecardUITests', true)
