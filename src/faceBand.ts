@@ -1,4 +1,5 @@
 import type { Rect } from './frame';
+import type { Insets } from './safeZones';
 
 /**
  * Where faces, hands and key props must stay on a vertical video so no platform's buttons,
@@ -13,7 +14,9 @@ const MIN_SHARE = 0.2;
 /**
  * The face band, in screen points: the part of the recorded frame that is
  * 1. not covered by the cue card above or the record controls below (you can see your face there), and
- * 2. inside the platform focus zone (portrait only; landscape YouTube has no side buttons over faces).
+ * 2. inside the platform focus zone, and above the safe-zone bottom line so the post's caption never covers the
+ *    face (portrait only; landscape YouTube has no side buttons over faces). `safe` is the safe zone on screen,
+ *    or "All" when the guide is off (Jasher, 25 Dec 2026).
  *
  * Like SceneCut's "clear band", it is the window you frame your face in, not a face-sized box.
  * If the cue card is so tall that the window gets too thin, the focus zone alone is used.
@@ -23,8 +26,11 @@ export function faceBand(
   clearTop: number,
   clearBottom: number,
   landscape: boolean,
+  safe: Insets,
 ): { top: number; bottom: number } {
-  const zone = landscape ? { top: 0, bottom: 1 } : PORTRAIT_FOCUS;
+  const zone = landscape
+    ? { top: 0, bottom: 1 }
+    : { top: PORTRAIT_FOCUS.top, bottom: Math.min(PORTRAIT_FOCUS.bottom, 1 - safe.bottom) };
   const zoneTop = frame.y + zone.top * frame.height;
   const zoneBottom = frame.y + zone.bottom * frame.height;
   const top = Math.max(zoneTop, clearTop);

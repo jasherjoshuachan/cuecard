@@ -835,7 +835,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         <Guides
           frame={frame}
           insets={insetsFor(settings.guide, landscape)}
-          band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape) : null}
+          band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape, insetsFor(settings.guide, false) ?? insetsFor('all-portrait', false)!) : null}
           labelFloor={H - safe.bottom}
         />
       )}

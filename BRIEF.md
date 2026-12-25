@@ -32,7 +32,7 @@ Approved by Jasher, 23 Dec 2026. Values marked (assumed) were not asked for dire
 | Scene navigation | Back / next arrows plus "Scene 3 of 8". Dots: empty, recorded, retake pending |
 | Camera | Front / back, exposure bias slider, zoom (pinch + 0.5x / 1x / 2x chips where the lens has them), 1080p or 4K, 30 or 60 fps |
 | External mic | Uses whatever mic the phone routes (wired or wireless take over automatically). An in-app mic picker is version 2 (assumed) |
-| Face band | Toggleable guide band where the face should sit |
+| Face band | Toggleable guide band where the face should sit. In portrait it ends at the safe-zone bottom line (the chosen guide, or "All" when guides are off), so the caption never covers the face (Jasher, 25 Dec 2026) |
 | Safe zones | Toggleable. Pick one platform or "All" (section 4 table) |
 | Orientation | Portrait and landscape. Rotating re-lays the card, guides and buttons |
 | Output | Saved to Photos / Gallery, picked each time: the full video (every take joined), this scene only, or separate clips (one per scene) |
