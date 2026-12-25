@@ -17,6 +17,9 @@ type Props = {
   /** The end under the finger, if any. */
   held: TrimEnd | null;
   landscape: boolean;
+  /** Space beside and under the box. */
+  edge: number;
+  bottom: number;
   onHold: (end: TrimEnd) => void;
   onMove: (end: TrimEnd, range: Trim) => void;
   /** Let go, with the trim as it now is. */
@@ -30,7 +33,7 @@ const HANDLE = 16;
 const PAD = HANDLE * 2;
 
 /** The filmstrip with its two yellow ends, over the lower part of a take that is playing. */
-export function TrimBox({ player, uri, length, range, held, landscape, onHold, onMove, onRelease, onCancel, onSave }: Props) {
+export function TrimBox({ player, uri, length, range, held, landscape, edge, bottom, onHold, onMove, onRelease, onCancel, onSave }: Props) {
   const safe = useSafeAreaInsets();
   const height = landscape ? 48 : 56;
   const [width, setWidth] = useState(0);
@@ -126,7 +129,7 @@ export function TrimBox({ player, uri, length, range, held, landscape, onHold, o
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left + space(2), paddingRight: safe.right + space(2) }]}
+      style={[styles.bottom, { paddingBottom: bottom, paddingLeft: safe.left + edge, paddingRight: safe.right + edge }]}
     >
       <View style={[styles.chip, !length && { opacity: 0 }]}>
         <Text style={styles.kept} maxFontSizeMultiplier={1.2}>

@@ -1,10 +1,23 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dotLabel } from '../a11y';
 import { dotRows } from '../dotRows';
+import { RECORD } from '../frame';
 import { colors, radius, space, touch, type } from '../theme';
 
-export function IconButton({ label, glyph, onPress, disabled }: { label: string; glyph: string; onPress: () => void; disabled?: boolean }) {
+export function IconButton({
+  label,
+  glyph,
+  onPress,
+  disabled,
+  round,
+}: {
+  label: string;
+  glyph: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** On a filled circle, for the buttons beside the video. */
+  round?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -12,21 +25,38 @@ export function IconButton({ label, glyph, onPress, disabled }: { label: string;
       disabled={disabled}
       onPress={onPress}
       hitSlop={8}
-      style={({ pressed }) => [styles.icon, (pressed || disabled) && { opacity: disabled ? 0.3 : 0.6 }]}
+      style={({ pressed }) => [styles.icon, round && styles.round, (pressed || disabled) && { opacity: disabled ? 0.3 : 0.6 }]}
     >
       <Text style={styles.iconGlyph}>{glyph}</Text>
     </Pressable>
   );
 }
 
-export function Pill({ label, active, onPress, a11y }: { label: string; active?: boolean; onPress: () => void; a11y?: string }) {
+export function Pill({
+  label,
+  active,
+  onPress,
+  a11y,
+  beside,
+  narrow,
+}: {
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  a11y?: string;
+  /** On the black beside the video, not over a picture. */
+  beside?: boolean;
+  /** Drawn 40 wide with a 44 touch area, so three zoom chips fit next to the record button. */
+  narrow?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ selected: !!active }}
       onPress={onPress}
-      style={[styles.pill, active && styles.pillActive]}
+      hitSlop={narrow ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined}
+      style={[styles.pill, beside && styles.beside, narrow && styles.narrow, active && styles.pillActive]}
     >
       <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
     </Pressable>
@@ -63,6 +93,7 @@ export function SceneDots({
   states,
   kept,
   current,
+  width,
   onPick,
   disabled,
 }: {
@@ -70,15 +101,13 @@ export function SceneDots({
   /** Which scenes have a kept clip, for the labels. */
   kept: boolean[];
   current: number;
+  /** The most room the pill may take. */
+  width: number;
   onPick: (i: number) => void;
   disabled?: boolean;
 }) {
-  // 16 px clear of each edge. When the dots need more than one row, the rows differ by at most one dot
-  // (13 is 7 + 6, not 12 + 1).
-  const { width } = useWindowDimensions();
-  const safe = useSafeAreaInsets();
-  const room = width - safe.left - safe.right - 2 * DOTS_MARGIN - 2 * DOTS_PAD;
-  const rows = dotRows(states.length, room, DOT_SIZE, DOT_GAP);
+  // When the dots need more than one row, the rows differ by at most one dot (13 is 7 + 6, not 12 + 1).
+  const rows = dotRows(states.length, width - 2 * DOTS_PAD, DOT_SIZE, DOT_GAP);
   let first = 0;
   return (
     // No label here: screen readers skip it, and the scene header says how many are recorded (src/a11y.ts).
@@ -121,11 +150,11 @@ export function SceneDots({
 const DOT_SIZE = 28; // tap target for one dot
 const DOT_GAP = 2;
 const DOTS_PAD = space(1);
-const DOTS_MARGIN = space(2);
 
 const styles = StyleSheet.create({
   icon: { minWidth: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   iconGlyph: { color: colors.text, fontSize: 24, fontWeight: '500' },
+  round: { width: touch, borderRadius: touch / 2, backgroundColor: colors.control },
   pill: {
     minHeight: 32,
     minWidth: 44,
@@ -135,13 +164,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  beside: { backgroundColor: colors.control },
+  narrow: { minWidth: 40, paddingHorizontal: space(1) },
   pillActive: { backgroundColor: 'rgba(255,255,255,0.9)' },
   pillText: { ...type.label, color: colors.text },
   pillTextActive: { color: '#000' },
   ring: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: RECORD,
+    height: RECORD,
+    borderRadius: RECORD / 2,
     borderWidth: 4,
     borderColor: colors.text,
     alignItems: 'center',
@@ -157,7 +188,6 @@ const styles = StyleSheet.create({
     // One row is 28 tall, so this is still a full pill; two rows get rounded corners instead of a blob.
     borderRadius: radius.card,
     paddingHorizontal: DOTS_PAD,
-    marginHorizontal: DOTS_MARGIN,
   },
   dotRow: { flexDirection: 'row', gap: DOT_GAP },
   dotHit: { width: DOT_SIZE, height: DOT_SIZE, alignItems: 'center', justifyContent: 'center' },

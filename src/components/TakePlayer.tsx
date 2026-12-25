@@ -46,6 +46,8 @@ export function TakePlayer({
   trim,
   trimming,
   landscape,
+  trimEdge,
+  trimBottom,
   onTrimCancel,
   onTrimSave,
 }: {
@@ -58,6 +60,9 @@ export function TakePlayer({
   /** The trim is being changed. */
   trimming: boolean;
   landscape: boolean;
+  /** Space beside and under the trim box. */
+  trimEdge: number;
+  trimBottom: number;
   onTrimCancel: () => void;
   /** Undefined when the whole take is kept. */
   onTrimSave: (trim: Trim | undefined) => void;
@@ -152,6 +157,8 @@ export function TakePlayer({
           range={range}
           held={held}
           landscape={landscape}
+          edge={trimEdge}
+          bottom={trimBottom}
           onHold={(end) => {
             player.pause();
             setHeld(end);
