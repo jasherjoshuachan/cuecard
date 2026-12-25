@@ -22,6 +22,14 @@ final class StoreShotTests: CuecardTestCase {
     add(shot)
   }
 
+  /// Run this first: one picture of what the back camera sees, to check the view, the light and the status bar.
+  func testSetup() {
+    startFresh()
+    tap("Use back camera")
+    Thread.sleep(forTimeInterval: 2)
+    shot("0-setup")
+  }
+
   func testStoreShots() {
     // From the home screen, so the status bar has no "back to" link to the last app.
     XCUIDevice.shared.press(.home)
