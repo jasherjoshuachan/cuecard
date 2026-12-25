@@ -162,6 +162,7 @@ export function TakePlayer({
           landscape={landscape}
           edge={trimEdge}
           bottom={trimBottom}
+          under={corner > 0}
           onHold={(end) => {
             player.pause();
             setHeld(end);

@@ -48,7 +48,7 @@ import { TakePlayer } from './src/components/TakePlayer';
 import { type ExportKind, saveClips, someSaved, type Take, takesOf } from './src/exporter';
 import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
-import { cameraLayout, HEADER } from './src/frame';
+import { cameraLayout, HEADER, trimFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { editScene, sameWords } from './src/project';
@@ -121,7 +121,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const { width: W, height: H } = useWindowDimensions();
   const landscape = W > H;
   const safe = useSafeAreaInsets();
-  const { frame, between, edge, buttonBottom, buttonGap } = useMemo(() => cameraLayout(W, H, safe), [W, H, safe]);
+  const layout = useMemo(() => cameraLayout(W, H, safe), [W, H, safe]);
+  const { frame, between, edge, buttonBottom, buttonGap } = layout;
   const frameBox = { position: 'absolute', left: frame.x, top: frame.y, width: frame.width, height: frame.height } as const;
   // Measured edges of the cue card (top) and the record controls (bottom), for the face band.
   const [clearTop, setClearTop] = useState(0);
@@ -837,7 +838,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         <TakePlayer
           key={playUri}
           uri={playUri}
-          frame={frame}
+          frame={trimming ? trimFrame(layout) : frame}
           corner={between ? radius.video : 0}
           muted={muted}
           onToggleSound={() => setMuted((m) => !m)}

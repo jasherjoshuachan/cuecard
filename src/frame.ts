@@ -19,6 +19,8 @@ export function videoFrame(screenW: number, screenH: number): Rect {
 /** Sizes of the portrait camera layout (BRIEF.md section 4), in points. */
 export const HEADER = 44;
 export const RECORD = 72;
+/** The trim box, upright: the filmstrip with Cancel and Save under it. */
+export const TRIM_BOX = 126;
 const HEADER_GAP = 4;
 const RECORD_GAP = 12;
 const RECORD_BOTTOM = 8;
@@ -54,4 +56,12 @@ export function cameraLayout(screenW: number, screenH: number, safe: { top: numb
   const height = width * (16 / 9);
   const x = (screenW - width) / 2;
   return { frame: { x, y, width, height }, between: true, edge: Math.max(x, MIN_EDGE), buttonBottom, buttonGap: buttonTop - y - height };
+}
+
+/** The video while its take is trimmed: a little smaller, so the trim box fits under it instead of over its edge. */
+export function trimFrame({ frame, between }: CameraLayout): Rect {
+  if (!between) return frame;
+  const height = frame.height - (TRIM_BOX - RECORD);
+  const width = height * (9 / 16);
+  return { x: frame.x + (frame.width - width) / 2, y: frame.y, width, height };
 }

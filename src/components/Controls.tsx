@@ -57,7 +57,7 @@ export function Pill({
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ selected: !!active }}
       onPress={onPress}
-      hitSlop={narrow ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined}
+      hitSlop={beside || narrow ? { top: 6, bottom: 6, left: narrow ? 2 : 0, right: narrow ? 2 : 0 } : undefined}
       style={[styles.pill, beside && styles.beside, narrow && styles.narrow, active && styles.pillActive]}
     >
       <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={narrow ? 1.2 : undefined}>{label}</Text>

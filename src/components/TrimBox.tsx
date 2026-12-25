@@ -20,6 +20,8 @@ type Props = {
   /** Space beside and under the box. */
   edge: number;
   bottom: number;
+  /** The box sits under the video, not over it: the kept length moves up into the picture. */
+  under: boolean;
   onHold: (end: TrimEnd) => void;
   onMove: (end: TrimEnd, range: Trim) => void;
   /** Let go, with the trim as it now is. */
@@ -33,7 +35,7 @@ const HANDLE = 16;
 const PAD = HANDLE * 2;
 
 /** The filmstrip with its two yellow ends, over the lower part of a take that is playing. */
-export function TrimBox({ player, uri, length, range, held, landscape, edge, bottom, onHold, onMove, onRelease, onCancel, onSave }: Props) {
+export function TrimBox({ player, uri, length, range, held, landscape, edge, bottom, under, onHold, onMove, onRelease, onCancel, onSave }: Props) {
   const safe = useSafeAreaInsets();
   const height = landscape ? 48 : 56;
   const [width, setWidth] = useState(0);
@@ -131,7 +133,7 @@ export function TrimBox({ player, uri, length, range, held, landscape, edge, bot
       pointerEvents="box-none"
       style={[styles.bottom, { paddingBottom: bottom, paddingLeft: safe.left + edge, paddingRight: safe.right + edge }]}
     >
-      <View style={[styles.chip, !length && { opacity: 0 }]}>
+      <View style={[styles.chip, under && { marginBottom: space(1.5) }, !length && { opacity: 0 }]}>
         <Text style={styles.kept} maxFontSizeMultiplier={1.2}>
           {tenths(range.end - range.start)}
           <Text style={styles.whole}> of {tenths(length)}</Text>

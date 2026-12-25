@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraLayout, HEADER, RECORD, videoFrame } from '../src/frame.ts';
+import { cameraLayout, HEADER, RECORD, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
 
 test('tall portrait phone: full width, letterboxed top and bottom', () => {
   const r = videoFrame(393, 852);
@@ -65,4 +65,14 @@ test('on its side nothing changes: full height, buttons over the video', () => {
   assert.equal(l.between, false);
   assert.deepEqual(l.frame, videoFrame(874, 402));
   assert.deepEqual([l.edge, l.buttonBottom, l.buttonGap], [16, 33, 0]);
+});
+
+test('the trim box never crosses the edge of the video either', () => {
+  for (const [name, w, h, top, bottom, between] of PHONES) {
+    const l = cameraLayout(w, h, { top, bottom });
+    const f = trimFrame(l);
+    if (!between) assert.deepEqual(f, l.frame, name);
+    else assert.ok(f.y + f.height <= h - l.buttonBottom - TRIM_BOX - 12 + 0.001, name);
+    assert.ok(Math.abs(f.height / f.width - 16 / 9) < 0.001 && Math.abs(f.x * 2 + f.width - w) < 0.001, name);
+  }
 });
