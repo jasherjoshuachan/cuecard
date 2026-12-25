@@ -1,0 +1,76 @@
+# The Google Play screenshots (docs/store/): five screens of a real session on the back camera.
+# Not a check, so scripts/e2e.sh only runs it when named. Nothing is saved to Photos.
+#   maestro test e2e/store-shots.yaml     (pictures: ~/.maestro/tests/<run>/store-shots/takeScreenshot)
+appId: io.github.jasherjoshuachan.cuecard
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions:
+      all: allow
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Title \\(optional\\)|Script title.*"
+- inputText: "My setup"
+- tapOn:
+    text: "Paste your script.*|Script Paste.*"
+- inputText: "Scene 1"
+- pressKey: Enter
+- inputText: "This is the room where I make every video."
+- pressKey: Enter
+- inputText: "Scene 2"
+- pressKey: Enter
+- inputText: "The camera goes here, right at eye level."
+- pressKey: Enter
+- inputText: "Scene 3"
+- pressKey: Enter
+- inputText: "Then I read one line, and record it."
+- pressKey: Enter
+- inputText: "Scene 4"
+- pressKey: Enter
+- inputText: "That's the whole setup. Try it in your own room."
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 1 of 4(, .*)?"
+# No person in the picture, so no face band; the guides get their own shot.
+- tapOn: "Use back camera"
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Settings"
+- tapOn: "Face band"
+- tapOn:
+    text: "Off"
+    index: 0
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-ready
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 2 of 4(, .*)?"
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-recording
+- tapOn: "Stop recording"
+- tapOn: "Save this take"
+- assertVisible: "Scene 3 of 4(, .*)?"
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Stop recording"
+- assertVisible: "Save this take"
+- takeScreenshot: 3-review
+- tapOn: "Save this take"
+- assertVisible: "Scene 4 of 4(, .*)?"
+- tapOn: "Settings"
+- tapOn: "All"
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 4-safe-zones
+- runFlow: helpers/keep-take.yaml
+- tapOn: "Export to Photos"
+- assertVisible: "Full video. All 4 scenes as one video"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 5-export
