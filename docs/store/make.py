@@ -14,7 +14,7 @@ SHOTS = [
 ]
 # canvas, headline (top, size), phone (top, screen width), corner radius of the screen
 LAYOUT = {
-    'play': dict(w=1080, h=1920, ht=110, fs=84, pt=356, pw=800, r=72),
+    'play': dict(w=1080, h=1920, ht=110, fs=84, pt=356, pw=690, r=62),
     'ios': dict(w=1206, h=2622, ht=190, fs=104, pt=560, pw=972, r=116),
     'ios-large': dict(w=1320, h=2868, ht=208, fs=114, pt=613, pw=1064, r=127),
 }
