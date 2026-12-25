@@ -72,16 +72,18 @@ Approved by Jasher, 23 Dec 2026. Values marked (assumed) were not asked for dire
 
 ### Safe-zone insets (fractions of the frame)
 
-Source: `~/.agents/skills/video-craft/scripts/safe_zones.py`, estimates as of Aug 2026, unverified. Verify each against a real platform screenshot before release and update this table.
+Source (checked 25 Dec 2026, approved by Jasher the same day, approval `safe-zones-official-2026-12-25`): each platform's own ad safe-zone guide, the only first-party numbers there are. They also leave room for ad labels and buttons, so they are a little wider than a normal post needs, and that is the safe side. TikTok: its In-Feed safe-zone file (Apr 2025, 720×1280: top 160, bottom 440, sides 80, a button column 120 wide over the lower 720). Shorts: Google's vertical overlay PNG, measured (1080×1920: top 288, bottom 672, left 48, right 192). Reels: Meta's Reels ad guidance (top 14%, bottom 35%, 6% each side), read through two third-party copies because Meta's page didn't load. LinkedIn and YouTube 16:9 are still the Aug 2026 estimates (no first-party numbers found).
 
-| Guide | Aspect | Top | Bottom | Left | Right |
-|---|---|---|---|---|---|
-| Instagram Reels | 9:16 | 0.07 | 0.22 | 0.04 | 0.14 |
-| TikTok | 9:16 | 0.07 | 0.25 | 0.04 | 0.13 |
-| YouTube Shorts | 9:16 | 0.06 | 0.17 | 0.04 | 0.11 |
-| LinkedIn | 9:16 | 0.04 | 0.11 | 0.03 | 0.03 |
-| All portrait (max of each edge) | 9:16 | 0.07 | 0.25 | 0.04 | 0.14 |
-| YouTube | 16:9 | 0.04 | 0.10 | 0.03 | 0.03 |
+| Guide | Aspect | Top | Bottom | Left | Right | Step (lower right) |
+|---|---|---|---|---|---|---|
+| Instagram Reels | 9:16 | 0.14 | 0.35 | 0.06 | 0.06 | none |
+| TikTok | 9:16 | 0.125 | 0.344 | 0.111 | 0.111 | from 0.4375 down, right 0.278 |
+| YouTube Shorts | 9:16 | 0.15 | 0.35 | 0.044 | 0.178 | none |
+| LinkedIn | 9:16 | 0.04 | 0.11 | 0.03 | 0.03 | none |
+| All portrait (max of each edge) | 9:16 | 0.15 | 0.35 | 0.111 | 0.178 | from 0.4375 down, right 0.278 |
+| YouTube | 16:9 | 0.04 | 0.10 | 0.03 | 0.03 | none |
+
+The step is drawn as part of the outline: the line steps in at that height and the column beside it is dimmed like the other edges.
 
 ## 5. Density
 
