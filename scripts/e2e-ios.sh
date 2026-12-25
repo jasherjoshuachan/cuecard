@@ -13,6 +13,12 @@ if [ -z "$udid" ] || [ -z "$team" ]; then
 fi
 shift
 
+# The store pictures and the tap probe are not checks: they only run when named.
+case " $* " in
+  *" -only-testing"*) ;;
+  *) set -- "$@" -skip-testing:CuecardUITests/StoreShotTests -skip-testing:CuecardUITests/TapLossProbe ;;
+esac
+
 # CocoaPods ships the xcodeproj gem. Its Homebrew wrapper names the gem folder, and the pod script's
 # first line names the Ruby those gems were built for.
 pod_bin="$(command -v pod)" || { echo "e2e-ios: CocoaPods (pod) is needed" >&2; exit 2; }
