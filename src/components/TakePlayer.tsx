@@ -41,6 +41,7 @@ function useRepeat(player: VideoPlayer, range: Trim | undefined) {
 export function TakePlayer({
   uri,
   frame,
+  corner,
   muted,
   onToggleSound,
   trim,
@@ -53,6 +54,8 @@ export function TakePlayer({
 }: {
   uri: string;
   frame: Rect;
+  /** Corner radius of the video. */
+  corner: number;
   muted: boolean;
   onToggleSound: () => void;
   /** The part to play; the whole take without it. */
@@ -132,7 +135,7 @@ export function TakePlayer({
   return (
     <>
       <Pressable
-        style={[styles.box, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}
+        style={[styles.box, { left: frame.x, top: frame.y, width: frame.width, height: frame.height, borderRadius: corner }]}
         onPress={onToggleSound}
         accessibilityRole="button"
         accessibilityLabel={
@@ -183,6 +186,6 @@ export function TakePlayer({
 }
 
 const styles = StyleSheet.create({
-  box: { position: 'absolute', backgroundColor: colors.background, justifyContent: 'center' },
+  box: { position: 'absolute', overflow: 'hidden', backgroundColor: colors.background, justifyContent: 'center' },
   error: { ...type.label, color: colors.textSecondary, textAlign: 'center' },
 });

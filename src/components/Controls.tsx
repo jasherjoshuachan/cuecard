@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { dotLabel } from '../a11y';
 import { dotRows } from '../dotRows';
 import { RECORD } from '../frame';
@@ -27,7 +27,9 @@ export function IconButton({
       hitSlop={8}
       style={({ pressed }) => [styles.icon, round && styles.round, (pressed || disabled) && { opacity: disabled ? 0.3 : 0.6 }]}
     >
-      <Text style={styles.iconGlyph}>{glyph}</Text>
+      <Text style={[styles.iconGlyph, round && glyph === '⟲' && styles.flipGlyph]} maxFontSizeMultiplier={round ? 1.2 : undefined}>
+        {glyph}
+      </Text>
     </Pressable>
   );
 }
@@ -155,6 +157,8 @@ const styles = StyleSheet.create({
   icon: { minWidth: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   iconGlyph: { color: colors.text, fontSize: 24, fontWeight: '500' },
   round: { width: touch, borderRadius: touch / 2, backgroundColor: colors.control },
+  // This symbol is drawn smaller than the others and off its line's middle, a little differently per system font.
+  flipGlyph: { fontSize: 34, lineHeight: 44, transform: [{ translateY: Platform.OS === 'ios' ? 2 : -4 }] },
   pill: {
     minHeight: 32,
     minWidth: 44,

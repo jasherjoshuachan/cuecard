@@ -822,11 +822,23 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         </View>
       )}
 
+      {/* Rounds the video's corners from above: Android draws the camera in its own surface, which nothing can clip. */}
+      {between && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.corners,
+            { left: frame.x - radius.video, top: frame.y - radius.video, width: frame.width + 2 * radius.video, height: frame.height + 2 * radius.video },
+          ]}
+        />
+      )}
+
       {playUri ? (
         <TakePlayer
           key={playUri}
           uri={playUri}
           frame={frame}
+          corner={between ? radius.video : 0}
           muted={muted}
           onToggleSound={() => setMuted((m) => !m)}
           trim={pending ? pending.trim : scenes[current]?.trim}
@@ -843,17 +855,6 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           insets={insetsFor(settings.guide, landscape)}
           band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape, insetsFor(settings.guide, false) ?? insetsFor('all-portrait', false)!) : null}
           labelFloor={H - safe.bottom}
-        />
-      )}
-
-      {/* Rounds the video's corners from above: Android draws the camera in its own surface, which nothing can clip. */}
-      {between && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.corners,
-            { left: frame.x - radius.video, top: frame.y - radius.video, width: frame.width + 2 * radius.video, height: frame.height + 2 * radius.video },
-          ]}
         />
       )}
 
@@ -1012,7 +1013,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
                   label={c.label}
                   a11y={`Zoom ${c.label}`}
                   beside={between}
-                  narrow={between && zoomChips.length > 2}
+                  narrow={!landscape && zoomChips.length > 2}
                   active={Math.abs(zoom - c.z) < 0.05}
                   onPress={() => setZoom(c.z)}
                 />
@@ -1128,7 +1129,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 }
 
 /** From the side of a 44 icon button to its symbol, so the header's symbols line up with the video's edge. */
-const ICON_PAD = 12;
+const ICON_PAD = Platform.OS === 'ios' ? 15 : 12;
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
