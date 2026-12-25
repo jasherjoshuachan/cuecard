@@ -1,10 +1,10 @@
 # Store art
 
-Approval `store-art-a-2026-12-25`: Jasher picked direction A, "Taped card", of three drafts on 25 Dec 2026.
-No person in the pictures (an object or a room), iPhone only.
+Approval `store-art-dark-a-2026-12-25`: Jasher picked "A, dark and quiet" of three directions on 25 Dec 2026. It replaces the red
+"Taped card" set. No person in the pictures (an object or a room), iPhone only.
 
-- Background `#E8352B`, a white cue card with the headline, the real app screen under it. The app keeps red
-  for the record button; the store art is the one place red is a background.
+- Background `#0A0A0B`. Two centred lines in Inter Display 600: white, then `#8E8E93`. One large phone with a thin `#3A3A3D` edge
+  runs off the picture; on the last one it hangs from the top. The gap between phone and words is the same on every picture.
 - Every app screen is a real capture, never redrawn; only the camera picture may be a stock photo. The banner is the app icon's shape: a card and a record button.
 - Google Play: no "free", "best" or "new" and no "download now" in the pictures, headline at most 20% of a
   screenshot, no phone in the banner. Apple: no transparency.
