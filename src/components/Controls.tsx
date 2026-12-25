@@ -27,7 +27,7 @@ export function IconButton({
       hitSlop={8}
       style={({ pressed }) => [styles.icon, round && styles.round, (pressed || disabled) && { opacity: disabled ? 0.3 : 0.6 }]}
     >
-      <Text style={[styles.iconGlyph, round && glyph === '⟲' && styles.flipGlyph]} maxFontSizeMultiplier={round ? 1.2 : undefined}>
+      <Text style={[styles.iconGlyph, round && glyph === '⟲' && styles.flipGlyph]} maxFontSizeMultiplier={round ? 1 : 1.3}>
         {glyph}
       </Text>
     </Pressable>
@@ -60,7 +60,7 @@ export function Pill({
       hitSlop={narrow ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined}
       style={[styles.pill, beside && styles.beside, narrow && styles.narrow, active && styles.pillActive]}
     >
-      <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
+      <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={narrow ? 1.2 : undefined}>{label}</Text>
     </Pressable>
   );
 }
