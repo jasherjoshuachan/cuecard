@@ -823,13 +823,14 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         </View>
       )}
 
-      {/* Rounds the video's corners from above: Android draws the camera in its own surface, which nothing can clip. */}
+      {/* A black surround with rounded inner corners, over the camera: Android draws the camera in its own surface, which
+          nothing can clip, and a 4:3 picture is wider than the box. */}
       {between && (
         <View
           pointerEvents="none"
           style={[
-            styles.corners,
-            { left: frame.x - radius.video, top: frame.y - radius.video, width: frame.width + 2 * radius.video, height: frame.height + 2 * radius.video },
+            styles.surround,
+            { left: frame.x - SURROUND, top: frame.y - SURROUND, width: frame.width + 2 * SURROUND, height: frame.height + 2 * SURROUND },
           ]}
         />
       )}
@@ -1131,6 +1132,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   );
 }
 
+/** Width of the black surround: more than a 4:3 picture sticks out on each side (a tenth of the video's height). */
+const SURROUND = 120;
+
 /** From the side of a 44 icon button to its symbol, so the header's symbols line up with the video's edge. */
 const ICON_PAD = Platform.OS === 'ios' ? 15 : 12;
 
@@ -1155,7 +1159,7 @@ const styles = StyleSheet.create({
   sceneLabelCentred: { minWidth: 84, flexShrink: 1 },
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
   headerRight: { flexDirection: 'row', justifyContent: 'flex-end' },
-  corners: { position: 'absolute', borderWidth: radius.video, borderRadius: 2 * radius.video, borderColor: colors.background },
+  surround: { position: 'absolute', borderWidth: SURROUND, borderRadius: SURROUND + radius.video, borderColor: colors.background },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, gap: space(1.5), alignItems: 'center' },
   hidden: { display: 'none' },
   controlRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
