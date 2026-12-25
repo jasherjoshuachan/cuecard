@@ -22,7 +22,9 @@ Approval `store-art-dark-a-2026-12-25`: Jasher picked "A, dark and quiet" of thr
    `scripts/e2e-ios.sh <udid> -only-testing:CuecardUITests/StoreShotTests/testStoreShots` on an iPhone or simulator.
    The 25 Dec 2026 set shows a stock photo as the camera picture: "Living room (Unsplash)", CC0,
    https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg, cropped to 9:16. A temporary local build put it where
-   the camera preview goes and saved a still video of it as each take; everything over it is the app. Don't use the emulator's
+   the camera preview goes and saved a still video of it as each take; everything over it is the app.
+   The iPhone pictures came from the iPhone 17 simulator, which has no camera: the same local build, with the script and its
+   takes put in the app's folder first. Don't use the emulator's
    own photo camera (`imagefile:`): its preview came out 3:4, not the 9:16 the app records.
 2. `python3 docs/store/make.py <folder with 1-ready.png ... 5-export.png> play|ios|ios-large <output folder>` (needs Google Chrome
    and the Inter font: open licence, close to the draft's Apple font, which Apple limits to its own platforms).
