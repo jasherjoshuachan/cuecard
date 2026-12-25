@@ -794,7 +794,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
               if (canExpose) c?.setExposureBias(x).catch(() => {});
             });
           }}
-          style={between ? frameBox : StyleSheet.absoluteFill}
+          style={frameBox}
           isActive={cameraOn && !editor && !list && handoff !== 'editor' && !playUri}
           device={device}
           outputs={[videoOutput]}
@@ -803,7 +803,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           zoom={zoom}
           exposure={exposureRange ? exposure : undefined}
           orientationSource="interface"
-          resizeMode="contain"
+          // The box has the video's own shape, so a preview of another shape (4:3 on some Android cameras) is cropped like the take.
+          resizeMode="cover"
           onError={(e) => {
             // Android (CameraX) cancels a zoom or brightness change made while the camera is paused or
             // still opening, or when a newer one replaces it, and reports it as an error. Harmless:
@@ -1143,7 +1144,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(1) },
   sceneNav: { flexDirection: 'row', alignItems: 'center' },
   // Equal sides keep the scene label in the middle of the screen; large text shrinks to fit between them.
-  headerSide: { flexGrow: 1, flexShrink: 0, flexBasis: 2 * touch },
+  headerSide: { flexDirection: 'row', flexGrow: 1, flexShrink: 0, flexBasis: 2 * touch },
   sceneNavCentred: { flexShrink: 1 },
   sceneLabelCentred: { minWidth: 84, flexShrink: 1 },
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
