@@ -9,6 +9,12 @@ const REMOVED = [
   'android.permission.INTERNET',
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.ACCESS_NETWORK_STATE',
+  // Cuecard only saves to Photos and never reads them. Google Play rejects apps that ask to read
+  // photos and videos without needing to; saving needs no permission on Android 13 and later.
+  'android.permission.READ_MEDIA_IMAGES',
+  'android.permission.READ_MEDIA_VIDEO',
+  'android.permission.READ_MEDIA_AUDIO',
+  'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
 ];
 
 function releaseManifest(permissions = REMOVED) {

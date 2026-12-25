@@ -35,7 +35,8 @@
         "expo-media-library",
         {
           "savePhotosPermission": "Cuecard saves your clips and the joined video to Photos.",
-          "isAccessMediaLocationEnabled": false
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": []
         }
       ],
       "expo-video",
