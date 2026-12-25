@@ -40,7 +40,7 @@ export function Pill({
   onPress,
   a11y,
   beside,
-  narrow,
+  width,
 }: {
   label: string;
   active?: boolean;
@@ -48,8 +48,8 @@ export function Pill({
   a11y?: string;
   /** On the black beside the video, not over a picture. */
   beside?: boolean;
-  /** Drawn 40 wide with a 44 touch area, so three zoom chips fit next to the record button. */
-  narrow?: boolean;
+  /** Drawn this wide with 4 more to touch, so three zoom chips fit next to the record button. */
+  width?: number;
 }) {
   return (
     <Pressable
@@ -57,10 +57,10 @@ export function Pill({
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ selected: !!active }}
       onPress={onPress}
-      hitSlop={beside || narrow ? { top: 6, bottom: 6, left: narrow ? 2 : 0, right: narrow ? 2 : 0 } : undefined}
-      style={[styles.pill, beside && styles.beside, narrow && styles.narrow, active && styles.pillActive]}
+      hitSlop={beside || width ? { top: 6, bottom: 6, left: width ? 2 : 0, right: width ? 2 : 0 } : undefined}
+      style={[styles.pill, beside && styles.beside, width !== undefined && { width, minWidth: 0, paddingHorizontal: 0 }, active && styles.pillActive]}
     >
-      <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={narrow ? 1.2 : undefined}>{label}</Text>
+      <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={width ? 1.2 : undefined}>{label}</Text>
     </Pressable>
   );
 }
@@ -169,7 +169,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   beside: { backgroundColor: colors.control },
-  narrow: { minWidth: 40, paddingHorizontal: space(1) },
   pillActive: { backgroundColor: 'rgba(255,255,255,0.9)' },
   pillText: { ...type.label, color: colors.text },
   pillTextActive: { color: '#000' },

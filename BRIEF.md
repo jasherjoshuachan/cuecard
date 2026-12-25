@@ -68,7 +68,7 @@ Approved by Jasher, 23 Dec 2026. Values marked (assumed) were not asked for dire
 - Scrim (header fade over a bright picture): black at 60% fading to 0%, top edge only
 - Safe-zone lines: 1px `#FFD60A` at 60%; blocked area dimmed with black at 25%
 - Touch targets: 44px minimum
-- Camera layout in portrait (approval `camera-layout-1-2026-12-25`): header row 44px from the safe top; the video starts 4px under it, corners 16px; the record button's bottom is 8px above the bottom safe area and the video ends 12px above the button. Inside the video, 12px: script card to its top and sides, scene dots to its bottom, reading time to the dots. Header, video and button row share one side edge: the video's, never under 16px
+- Camera layout in portrait (approval `camera-layout-1-2026-12-25`): header row 44px from the safe top; the video starts 4px under it, corners 16px; the record button's bottom is 8px above the bottom safe area and the video ends 12px above the button. Inside the video, 12px: script card to its top and sides, scene dots to its bottom, reading time to the dots. Header, video and button row share one side edge: the video's, never under 16px; on phones about 360px wide the two rows reach a little further out than the video, so nothing overlaps
 - Buttons beside the video (black behind them): `#2C2C2E`
 - Trimming in portrait: the video gets smaller (same top) so the 126px trim box fits under it, 12px below
 - Scene dots pill: 12px inside the video's sides (16px clear of each screen edge where the video fills the screen); when the dots need more than one row they split evenly (13 is 7 + 6) and the pill takes the 14px card radius

@@ -122,7 +122,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const landscape = W > H;
   const safe = useSafeAreaInsets();
   const layout = useMemo(() => cameraLayout(W, H, safe), [W, H, safe]);
-  const { frame, between, edge, buttonBottom, buttonGap } = layout;
+  const { frame, between, edge, chip, buttonBottom, buttonGap } = layout;
   const frameBox = { position: 'absolute', left: frame.x, top: frame.y, width: frame.width, height: frame.height } as const;
   // Measured edges of the cue card (top) and the record controls (bottom), for the face band.
   const [clearTop, setClearTop] = useState(0);
@@ -878,7 +878,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         {/* A soft dark fade behind the status bar and header, so they read over a bright picture. */}
         {!between && <View pointerEvents="none" style={[styles.headerFade, { height: safe.top + space(0.5) + touch + space(2) }]} />}
         <View style={[styles.headerRow, between && { height: HEADER, marginBottom: space(1), paddingHorizontal: edge - ICON_PAD }]}>
-          <View style={between && styles.headerSide}>
+          <View style={between && [styles.headerSide, styles.headerLeft]}>
             <IconButton label="Scripts" glyph="☰" disabled={locked} onPress={() => setList(true)} />
           </View>
           <View style={[styles.sceneNav, between && styles.sceneNavCentred]}>
@@ -1016,7 +1016,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
                   label={c.label}
                   a11y={`Zoom ${c.label}`}
                   beside={between}
-                  narrow={!landscape && zoomChips.length > 2}
+                  width={!landscape && zoomChips.length > 2 ? chip : undefined}
                   active={Math.abs(zoom - c.z) < 0.05}
                   onPress={() => setZoom(c.z)}
                 />
@@ -1149,6 +1149,8 @@ const styles = StyleSheet.create({
   sceneNav: { flexDirection: 'row', alignItems: 'center' },
   // Equal sides keep the scene label in the middle of the screen; large text shrinks to fit between them.
   headerSide: { flexDirection: 'row', flexGrow: 1, flexShrink: 0, flexBasis: 2 * touch },
+  // Under 356 wide this side gives way first, so the arrows never reach Export.
+  headerLeft: { flexShrink: 100, minWidth: touch },
   sceneNavCentred: { flexShrink: 1 },
   sceneLabelCentred: { minWidth: 84, flexShrink: 1 },
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },

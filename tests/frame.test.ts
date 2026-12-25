@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraLayout, HEADER, RECORD, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
+import { cameraLayout, CHIP_GAPS, HEADER, HEADER_WIDTH, RECORD, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
 
 test('tall portrait phone: full width, letterboxed top and bottom', () => {
   const r = videoFrame(393, 852);
@@ -23,6 +23,9 @@ const PHONES: [string, number, number, number, number, boolean][] = [
   ['Android 20:9', 411, 914, 24, 24, true],
   ['Android 18:9, three buttons', 360, 720, 24, 48, true],
   ['Android 21:9', 360, 840, 24, 24, true],
+  ['iPhone 13 mini', 375, 812, 50, 34, true],
+  ['iPhone 15', 393, 852, 59, 34, true],
+  ['Android 360 x 760, three buttons', 360, 760, 24, 48, true],
   ['iPhone SE', 375, 667, 20, 0, false],
   ['Android 16:9', 360, 640, 24, 0, false],
 ];
@@ -50,7 +53,7 @@ test('portrait: the video is always 9:16, centred and on the screen', () => {
     const { frame: f, edge } = cameraLayout(w, h, { top, bottom });
     assert.ok(Math.abs(f.height / f.width - 16 / 9) < 0.001, name);
     assert.ok(f.x >= 0 && Math.abs(f.x * 2 + f.width - w) < 0.001, name);
-    assert.equal(edge, Math.max(16, f.x), name);
+    assert.ok(edge >= 16 && (edge === Math.max(16, f.x) || edge < f.x), name);
   }
 });
 
@@ -74,5 +77,21 @@ test('the trim box never crosses the edge of the video either', () => {
     if (!between) assert.deepEqual(f, l.frame, name);
     else assert.ok(f.y + f.height <= h - l.buttonBottom - TRIM_BOX - 12 + 0.001, name);
     assert.ok(Math.abs(f.height / f.width - 16 / 9) < 0.001 && Math.abs(f.x * 2 + f.width - w) < 0.001, name);
+  }
+});
+
+test('the header and three zoom chips fit beside each other on every phone', () => {
+  for (const [name, w, h, top, bottom, between] of PHONES) {
+    const { edge, chip } = cameraLayout(w, h, { top, bottom });
+    assert.ok(chip >= 36 && 3 * chip + CHIP_GAPS <= (w - 2 * edge - RECORD) / 2, `${name}: chips ${chip}`);
+    if (between) assert.ok(HEADER_WIDTH + 2 * (edge - 12) <= w, `${name}: header`);
+  }
+});
+
+test('the iPhones keep one edge for the video and both rows', () => {
+  for (const [name, w, h, top, bottom, between] of PHONES) {
+    if (!between || !name.startsWith('iPhone')) continue;
+    const { edge, frame } = cameraLayout(w, h, { top, bottom });
+    assert.equal(edge, Math.max(16, frame.x), name);
   }
 });
