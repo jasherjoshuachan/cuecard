@@ -48,7 +48,7 @@ import { TakePlayer } from './src/components/TakePlayer';
 import { type ExportKind, saveClips, someSaved, type Take, takesOf } from './src/exporter';
 import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
-import { cameraLayout, HEADER, trimFrame } from './src/frame';
+import { cameraLayout, HEADER, surroundWidth, trimFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { editScene, sameWords } from './src/project';
@@ -123,6 +123,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const safe = useSafeAreaInsets();
   const layout = useMemo(() => cameraLayout(W, H, safe), [W, H, safe]);
   const { frame, between, edge, chip, buttonBottom, buttonGap } = layout;
+  const surround = surroundWidth(frame);
   const frameBox = { position: 'absolute', left: frame.x, top: frame.y, width: frame.width, height: frame.height } as const;
   // Measured edges of the cue card (top) and the record controls (bottom), for the face band.
   const [clearTop, setClearTop] = useState(0);
@@ -823,17 +824,21 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         </View>
       )}
 
-      {/* A black surround with rounded inner corners, over the camera: Android draws the camera in its own surface, which
-          nothing can clip, and a 4:3 picture is wider than the box. */}
-      {between && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.surround,
-            { left: frame.x - SURROUND, top: frame.y - SURROUND, width: frame.width + 2 * SURROUND, height: frame.height + 2 * SURROUND },
-          ]}
-        />
-      )}
+      {/* A black surround over the camera, with rounded inner corners where the video sits between the buttons: Android
+          draws the camera in its own surface, which nothing can clip, and a 4:3 picture is wider than the box. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: frame.x - surround,
+          top: frame.y - surround,
+          width: frame.width + 2 * surround,
+          height: frame.height + 2 * surround,
+          borderWidth: surround,
+          borderRadius: between ? surround + radius.video : 0,
+          borderColor: colors.background,
+        }}
+      />
 
       {/* The video is smaller while trimming: hide the paused camera picture behind it. */}
       {trimming && between && <View style={[frameBox, { backgroundColor: colors.background }]} />}
@@ -1132,9 +1137,6 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   );
 }
 
-/** Width of the black surround: more than a 4:3 picture sticks out on each side (a tenth of the video's height). */
-const SURROUND = 120;
-
 /** From the side of a 44 icon button to its symbol, so the header's symbols line up with the video's edge. */
 const ICON_PAD = Platform.OS === 'ios' ? 15 : 12;
 
@@ -1159,7 +1161,6 @@ const styles = StyleSheet.create({
   sceneLabelCentred: { minWidth: 84, flexShrink: 1 },
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
   headerRight: { flexDirection: 'row', justifyContent: 'flex-end' },
-  surround: { position: 'absolute', borderWidth: SURROUND, borderRadius: SURROUND + radius.video, borderColor: colors.background },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, gap: space(1.5), alignItems: 'center' },
   hidden: { display: 'none' },
   controlRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },

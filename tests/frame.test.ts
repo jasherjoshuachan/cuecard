@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraLayout, CHIP_GAPS, HEADER, HEADER_WIDTH, RECORD, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
+import { cameraLayout, CHIP_GAPS, HEADER, HEADER_WIDTH, RECORD, surroundWidth, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
 
 test('tall portrait phone: full width, letterboxed top and bottom', () => {
   const r = videoFrame(393, 852);
@@ -93,5 +93,21 @@ test('the iPhones keep one edge for the video and both rows', () => {
     if (!between || !name.startsWith('iPhone')) continue;
     const { edge, frame } = cameraLayout(w, h, { top, bottom });
     assert.equal(edge, Math.max(16, frame.x), name);
+  }
+});
+
+test('a 4:3 camera picture never shows beside the video, on phones and tablets, upright and sideways', () => {
+  const screens = [...PHONES.map(([name, w, h, top, bottom]) => [name, w, h, top, bottom] as const), ['tablet 600 x 960', 600, 960, 24, 0] as const, ['tablet 1000 x 1600', 1000, 1600, 24, 24] as const];
+  for (const [name, a, b, top, bottom] of screens) {
+    for (const [w, h] of [[a, b], [b, a]]) {
+      const { frame: f } = cameraLayout(w, h, { top, bottom });
+      const s = surroundWidth(f);
+      // A 4:3 picture that covers the box: wider than it upright, taller than it sideways.
+      const outX = w > h ? 0 : Math.min(f.x, (f.height * (3 / 4) - f.width) / 2);
+      const outY = w > h ? Math.min(f.y, (f.width * (3 / 4) - f.height) / 2) : 0;
+      assert.ok(s >= outX && s >= outY, `${name} ${w} x ${h}`);
+      // And all the way to the edge of the screen.
+      assert.ok(f.x - s <= 0 && f.y - s <= 0, `${name} ${w} x ${h}: edge`);
+    }
   }
 });

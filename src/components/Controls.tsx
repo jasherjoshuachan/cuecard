@@ -57,7 +57,8 @@ export function Pill({
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ selected: !!active }}
       onPress={onPress}
-      hitSlop={beside || width ? { top: 6, bottom: 6, left: width ? 2 : 0, right: width ? 2 : 0 } : undefined}
+      // Drawn 32 high, 44 to touch.
+      hitSlop={{ top: 6, bottom: 6, left: width ? 2 : 0, right: width ? 2 : 0 }}
       style={[styles.pill, beside && styles.beside, width !== undefined && { width, minWidth: 0, paddingHorizontal: 0 }, active && styles.pillActive]}
     >
       <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={width ? 1.2 : undefined}>{label}</Text>
@@ -114,7 +115,7 @@ export function SceneDots({
   return (
     // No label here: screen readers skip it, and the scene header says how many are recorded (src/a11y.ts).
     <View style={styles.dots}>
-      {rows.map((size) => {
+      {rows.map((size, row) => {
         const start = first;
         first += size;
         return (
@@ -126,7 +127,8 @@ export function SceneDots({
                   key={i}
                   onPress={() => onPick(i)}
                   disabled={disabled}
-                  hitSlop={6}
+                  // 44 tall to touch in one row. Never over a neighbour, or its edge would pick the wrong scene.
+                  hitSlop={{ top: row === 0 ? 8 : 1, bottom: row === rows.length - 1 ? 8 : 1, left: 1, right: 1 }}
                   style={styles.dotHit}
                   accessibilityRole="button"
                   accessibilityLabel={dotLabel(i, kept[i])}
