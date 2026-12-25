@@ -9,7 +9,7 @@
     "backgroundColor": "#000000",
     "ios": {
       "bundleIdentifier": "io.github.jasherjoshuachan.cuecard",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "Cuecard records your scenes with the camera.",
         "NSMicrophoneUsageDescription": "Cuecard records your voice with each scene.",
