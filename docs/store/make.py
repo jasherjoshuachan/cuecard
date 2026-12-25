@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Store art from real app captures. See README.md. Usage: make.py <captures> play|ios <output folder>"""
+"""Store art from real app captures. See README.md. Usage: make.py <captures> play|ios|ios-large <output folder>"""
 import pathlib, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -16,6 +16,7 @@ SHOTS = [
 LAYOUT = {
     'play': dict(w=1080, h=1920, ct=56, ch=300, fs=80, pt=330, pw=680, r=64),
     'ios': dict(w=1206, h=2622, ct=84, ch=400, fs=92, pt=440, pw=960, r=104),
+    'ios-large': dict(w=1320, h=2868, ct=92, ch=438, fs=100, pt=482, pw=1050, r=114),
 }
 BASE = '*{box-sizing:border-box;margin:0}body{font-family:Inter,system-ui,sans-serif;background:%s;overflow:hidden;position:relative;-webkit-font-smoothing:antialiased}' % RED
 

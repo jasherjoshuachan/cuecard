@@ -1,3 +1,4 @@
+#if !targetEnvironment(simulator) // the simulator has no volume buttons
 import XCTest
 
 /// Volume keys start and stop recording, only on the camera screen (like e2e/04-volume-keys.yaml).
@@ -34,3 +35,4 @@ final class VolumeKeyTests: CuecardTestCase {
     tap("Delete this take and record again")
   }
 }
+#endif

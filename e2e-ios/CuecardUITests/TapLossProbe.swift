@@ -1,3 +1,4 @@
+#if !targetEnvironment(simulator) // the simulator has no volume buttons
 import XCTest
 
 /// Result on the iPhone XR, 25 Dec 2026: with Xcode filming the screen, 6 of 57 back-camera taps were lost before
@@ -64,3 +65,4 @@ final class TapLossProbe: CuecardTestCase {
     trial("back", takes: 20)
   }
 }
+#endif
