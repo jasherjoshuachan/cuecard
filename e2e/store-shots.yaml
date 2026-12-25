@@ -1,4 +1,5 @@
 # The Google Play screenshots (docs/store/): five screens of a real session on the back camera.
+# For the emulator: it clears the app's saved scripts and takes on whatever device is connected.
 # Not a check, so scripts/e2e.sh only runs it when named. Nothing is saved to Photos.
 #   maestro test e2e/store-shots.yaml     (pictures: ~/.maestro/tests/<run>/store-shots/takeScreenshot)
 appId: io.github.jasherjoshuachan.cuecard

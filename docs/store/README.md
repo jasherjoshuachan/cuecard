@@ -20,6 +20,8 @@ Approval `store-art-dark-a-2026-12-25`: Jasher picked "A, dark and quiet" of thr
 
 1. Capture the five screens: `maestro test e2e/store-shots.yaml` on the Android emulator, and
    `scripts/e2e-ios.sh <udid> -only-testing:CuecardUITests/StoreShotTests/testStoreShots` on an iPhone or simulator.
+   The iPhone pictures are in the newest `e2e-ios/build/dd/Logs/Test/*.xcresult`: `xcrun xcresulttool export attachments --path <it>
+   --output-path <folder>`, then rename them to `1-ready.png` ... `5-export.png` (`manifest.json` lists which is which).
    The 25 Dec 2026 set shows a stock photo as the camera picture: "Living room (Unsplash)", CC0,
    https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg, cropped to 9:16. A temporary local build put it where
    the camera preview goes and saved a still video of it as each take; everything over it is the app.

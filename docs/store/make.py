@@ -57,6 +57,9 @@ def main():
     caps, kind, out = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3]).resolve()
     out.mkdir(parents=True, exist_ok=True)
     k = LAYOUT[kind]
+    missing = [name for name, *_ in SHOTS if not (caps / f'{name}.png').is_file()]
+    if missing:
+        sys.exit(f'missing in {caps}: ' + ', '.join(f'{name}.png' for name in missing))
     jobs = [(shot_html(k, caps / f'{name}.png', *text), k['w'], k['h'], out / f'{kind}-{i}.png') for i, (name, *text) in enumerate(SHOTS, 1)]
     if kind == 'play':
         jobs.append((BANNER, 1024, 500, out / 'play-banner.png'))

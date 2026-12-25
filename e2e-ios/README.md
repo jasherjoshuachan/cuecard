@@ -21,7 +21,7 @@ CUECARD_TEAM=<your Apple team ID> scripts/e2e-ios.sh <device-udid>
 ```
 
 `xcrun devicectl list devices` lists UDIDs. Extra arguments go to `xcodebuild test`, for example
-`-only-testing:CuecardUITests/VolumeKeyTests`.
+`-only-testing:CuecardUITests/VolumeKeyTests`. `StoreShotTests` (store pictures) and `TapLossProbe` only run when named this way.
 
 ## Notes
 
