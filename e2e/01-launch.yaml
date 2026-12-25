@@ -6,6 +6,8 @@ appId: io.github.jasherjoshuachan.cuecard
     timeout: 3000
 - assertNotVisible: "Camera error"
 - tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Open the privacy policy"
 - tapOn: "Done"
 - waitForAnimationToEnd:
     timeout: 3000

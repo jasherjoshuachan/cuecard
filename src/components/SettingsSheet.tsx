@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { clampExposure, exposureLabel, exposureStep } from '../exposure';
 import { GUIDE_OPTIONS } from '../safeZones';
 import type { Settings } from '../store';
@@ -31,6 +31,12 @@ type Props = {
 };
 
 const STEP = exposureStep(Platform.OS);
+
+const PRIVACY_URL = 'https://github.com/jasherjoshuachan/cuecard/blob/main/docs/privacy.md';
+
+/** Opens the policy in the phone's browser: Cuecard itself never goes online. */
+const openPrivacy = () =>
+  Linking.openURL(PRIVACY_URL).catch(() => Alert.alert('Could not open the page', `Read it at ${PRIVACY_URL}`));
 
 /** Every camera and reading setting in one sheet, so the main screen stays clear. */
 export function SettingsSheet({ visible, onClose, settings, onChange, exposure, exposureRange, onExposure, resolutionNote, fpsNote, landscape, textSize, onTextSize, canLock, canFocus, lookSaved, onUnlock }: Props) {
@@ -91,6 +97,9 @@ export function SettingsSheet({ visible, onClose, settings, onChange, exposure, 
       </Row>
       <Row label="Mirror text">
         <Switch value={settings.mirrorText} onValueChange={(v) => set({ mirrorText: v })} accessibilityLabel="Mirror text" />
+      </Row>
+      <Row label="Privacy policy">
+        <Pill label="Open" a11y="Open the privacy policy" onPress={openPrivacy} />
       </Row>
     </Sheet>
   );
