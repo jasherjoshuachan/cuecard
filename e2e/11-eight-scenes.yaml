@@ -1,0 +1,98 @@
+# The release check from BRIEF.md: the 8-scene sample script recorded end to end, one scene retaken,
+# then the full video and the 8 separate clips saved. Leaves 9 videos in Photos.
+appId: io.github.jasherjoshuachan.cuecard
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions:
+      all: allow
+- runFlow: helpers/dismiss.yaml
+- tapOn: "Title \\(optional\\)|Script title.*"
+- inputText: "Sample script"
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
+- tapOn:
+    text: "Paste your script.*|Script Paste.*"
+# docs/brief/data/sample-script.txt, typed line by line.
+- inputText: "Scene 1"
+- pressKey: Enter
+- inputText: "I found the app behind a viral reel."
+- pressKey: Enter
+- inputText: "Scene 2"
+- pressKey: Enter
+- inputText: "It shows one line of script right under the camera."
+- pressKey: Enter
+- inputText: "Scene 3"
+- pressKey: Enter
+- inputText: "So I built my own. It's free and it's open source."
+- pressKey: Enter
+- inputText: "Scene 4"
+- pressKey: Enter
+- inputText: "You paste a script, and it splits it into scenes."
+- pressKey: Enter
+- inputText: "Scene 5"
+- pressKey: Enter
+- inputText: "Read the scene out loud first. Nothing is recording yet."
+- pressKey: Enter
+- inputText: "Scene 6"
+- pressKey: Enter
+- inputText: "When you're ready, tap record. Tap again to stop."
+- pressKey: Enter
+- inputText: "Scene 7"
+- pressKey: Enter
+- inputText: "Not happy with it? Retake just that scene. Everything else stays exactly where it was, so you never lose a good take while you fix a bad one, and you can keep going until every scene feels right before you export the full video to your camera roll and post it wherever you like."
+- pressKey: Enter
+- inputText: "Scene 8"
+- pressKey: Enter
+- inputText: "Link's in my bio. Go make something."
+- assertVisible: "8 scenes · ~[0-9]+ s"
+- tapOn: "Use script"
+- runFlow: helpers/dismiss.yaml
+- assertVisible: "Scene 1 of 8(, .*)?"
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 2 of 8(, .*)?"
+- runFlow: helpers/keep-take.yaml
+- runFlow: helpers/keep-take.yaml
+- runFlow: helpers/keep-take.yaml
+- runFlow: helpers/keep-take.yaml
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 7 of 8(, .*)?"
+# Scene 7 (the longest card) is retaken: the first take is thrown away, the second kept.
+- tapOn: "Start recording"
+- assertVisible: "Stop recording"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Stop recording"
+- tapOn: "Delete this take and record again"
+- assertVisible: "Start recording"
+- assertVisible: "Scene 7 of 8(, .*)?"
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Scene 8 of 8(, .*)?"
+- runFlow: helpers/keep-take.yaml
+- assertVisible: "Go to scene 1, recorded"
+- assertVisible: "Go to scene 7, recorded"
+- assertVisible: "Go to scene 8, recorded"
+- tapOn: "Export to Photos"
+- assertNotVisible: ".*left out.*"
+- tapOn: "Full video. All 8 scenes as one video"
+- runFlow:
+    when:
+      visible: "Allow|Allow Full Access"
+    commands:
+      - tapOn: "Allow|Allow Full Access"
+- extendedWaitUntil:
+    visible: "Saved to Photos"
+    timeout: 300000
+- assertVisible: "The full video, 8 scenes."
+- tapOn: "OK"
+- tapOn: "Export to Photos"
+- tapOn: "Separate clips. 8 clips, one per scene"
+- extendedWaitUntil:
+    visible: "Saved to Photos"
+    timeout: 120000
+- assertVisible: "8 separate clips."
+- tapOn: "OK"
