@@ -8,11 +8,15 @@ import { test } from 'node:test';
 const require = createRequire(import.meta.url);
 const { releaseManifest, writeReleaseManifest, REMOVED } = require('../plugins/withReleasePermissions.js');
 
-test('release manifest removes INTERNET, SYSTEM_ALERT_WINDOW and ACCESS_NETWORK_STATE', () => {
+test('release manifest removes the network, overlay and photo-reading permissions', () => {
   assert.deepEqual(REMOVED, [
     'android.permission.INTERNET',
     'android.permission.SYSTEM_ALERT_WINDOW',
     'android.permission.ACCESS_NETWORK_STATE',
+    'android.permission.READ_MEDIA_IMAGES',
+    'android.permission.READ_MEDIA_VIDEO',
+    'android.permission.READ_MEDIA_AUDIO',
+    'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
   ]);
   const xml: string = releaseManifest();
   for (const name of REMOVED) {
