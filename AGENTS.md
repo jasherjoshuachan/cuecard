@@ -39,7 +39,8 @@ npx expo-doctor              # dependency and config checks
 - `ios/` and `android/` at the root are generated (`npx expo prebuild`). Never edit them; configure in
   `app.json` or a config plugin. The `modules/*/ios|android` folders are source and are committed.
 - Builds are local (Xcode, Android SDK). No EAS cloud builds: they have a monthly cap.
-- The preview runs in `contain` mode so the safe-zone guides map exactly onto the recorded frame.
+- The preview fills a box with the recorded shape (`cameraLayout` in `src/frame.ts`) in `cover` mode, so the safe-zone
+  guides map onto the recorded frame. Never give the camera a box of another shape.
 - expo-file-system 58: `move()` and `write()` are async. Use `moveSync` / `writeSync` (or await) so a
   step finishes before the next one; never delete an old take until the new one is in place.
 - Store clip file names, not full paths: the iOS app folder can move on update or reinstall.

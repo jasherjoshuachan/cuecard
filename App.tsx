@@ -48,7 +48,7 @@ import { TakePlayer } from './src/components/TakePlayer';
 import { type ExportKind, saveClips, someSaved, type Take, takesOf } from './src/exporter';
 import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
-import { videoFrame } from './src/frame';
+import { cameraLayout, HEADER, trimFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { editScene, sameWords } from './src/project';
@@ -120,8 +120,10 @@ function PermissionGate() {
 function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: boolean }) {
   const { width: W, height: H } = useWindowDimensions();
   const landscape = W > H;
-  const frame = useMemo(() => videoFrame(W, H), [W, H]);
   const safe = useSafeAreaInsets();
+  const layout = useMemo(() => cameraLayout(W, H, safe), [W, H, safe]);
+  const { frame, between, edge, chip, buttonBottom, buttonGap } = layout;
+  const frameBox = { position: 'absolute', left: frame.x, top: frame.y, width: frame.width, height: frame.height } as const;
   // Measured edges of the cue card (top) and the record controls (bottom), for the face band.
   const [clearTop, setClearTop] = useState(0);
   const [clearBottom, setClearBottom] = useState(H);
@@ -771,7 +773,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const dotStates = scenes.map((s, i) =>
     pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
   );
-  const cardWidth = Math.min(frame.width - space(4), landscape ? frame.width * 0.6 : 560);
+  const inside = frame.width - space(between ? 3 : 4);
+  const cardWidth = Math.min(inside, landscape ? frame.width * 0.6 : 560);
+  const dotsWidth = between ? inside : W - safe.left - safe.right - space(4);
   const showMicNotice = micOff && !recording && !playUri && !editingScene;
   const mm = Math.floor(elapsed / 60);
   const ss = Math.floor(elapsed % 60)
@@ -791,7 +795,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
               if (canExpose) c?.setExposureBias(x).catch(() => {});
             });
           }}
-          style={StyleSheet.absoluteFill}
+          style={frameBox}
           isActive={cameraOn && !editor && !list && handoff !== 'editor' && !playUri}
           device={device}
           outputs={[videoOutput]}
@@ -800,7 +804,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           zoom={zoom}
           exposure={exposureRange ? exposure : undefined}
           orientationSource="interface"
-          resizeMode="contain"
+          // The box has the video's own shape, so a preview of another shape (4:3 on some Android cameras) is cropped like the take.
+          resizeMode="cover"
           onError={(e) => {
             // Android (CameraX) cancels a zoom or brightness change made while the camera is paused or
             // still opening, or when a newer one replaces it, and reports it as an error. Harmless:
@@ -818,16 +823,32 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         </View>
       )}
 
+      {/* Rounds the video's corners from above: Android draws the camera in its own surface, which nothing can clip. */}
+      {between && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.corners,
+            { left: frame.x - radius.video, top: frame.y - radius.video, width: frame.width + 2 * radius.video, height: frame.height + 2 * radius.video },
+          ]}
+        />
+      )}
+
+      {/* The video is smaller while trimming: hide the paused camera picture behind it. */}
+      {trimming && between && <View style={[frameBox, { backgroundColor: colors.background }]} />}
       {playUri ? (
         <TakePlayer
           key={playUri}
           uri={playUri}
-          frame={frame}
+          frame={trimming ? trimFrame(layout) : frame}
+          corner={between ? radius.video : 0}
           muted={muted}
           onToggleSound={() => setMuted((m) => !m)}
           trim={pending ? pending.trim : scenes[current]?.trim}
           trimming={trimming}
           landscape={landscape}
+          trimEdge={edge}
+          trimBottom={buttonBottom}
           onTrimCancel={() => setTrimming(false)}
           onTrimSave={saveTrim}
         />
@@ -841,7 +862,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       )}
 
       {count !== null && count > 0 && (
-        <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+        <View style={[between ? frameBox : StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
           <Text style={styles.countdown} accessibilityLiveRegion="assertive" maxFontSizeMultiplier={1}>
             {count}
           </Text>
@@ -850,15 +871,17 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
       {/* Top: scene header and the cue card, right under the lens. */}
       <View
-        style={[styles.top, { paddingTop: safe.top + space(0.5), paddingLeft: safe.left, paddingRight: safe.right }]}
+        style={[styles.top, { paddingTop: safe.top + (between ? 0 : space(0.5)), paddingLeft: safe.left, paddingRight: safe.right }]}
         // The face band stays put while the card is taller for typing.
         onLayout={(e) => !editingScene && setClearTop(e.nativeEvent.layout.height)}
       >
         {/* A soft dark fade behind the status bar and header, so they read over a bright picture. */}
-        <View pointerEvents="none" style={[styles.headerFade, { height: safe.top + space(0.5) + touch + space(2) }]} />
-        <View style={styles.headerRow}>
-          <IconButton label="Scripts" glyph="☰" disabled={locked} onPress={() => setList(true)} />
-          <View style={styles.sceneNav}>
+        {!between && <View pointerEvents="none" style={[styles.headerFade, { height: safe.top + space(0.5) + touch + space(2) }]} />}
+        <View style={[styles.headerRow, between && { height: HEADER, marginBottom: space(1), paddingHorizontal: edge - ICON_PAD }]}>
+          <View style={between && [styles.headerSide, styles.headerLeft]}>
+            <IconButton label="Scripts" glyph="☰" disabled={locked} onPress={() => setList(true)} />
+          </View>
+          <View style={[styles.sceneNav, between && styles.sceneNavCentred]}>
             <IconButton
               label="Previous scene"
               glyph="‹"
@@ -866,7 +889,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
               onPress={() => update({ current: current - 1 })}
             />
             <Text
-              style={styles.sceneLabel}
+              style={[styles.sceneLabel, between && styles.sceneLabelCentred]}
+              numberOfLines={between ? 1 : undefined}
+              adjustsFontSizeToFit={between}
               accessibilityLabel={sceneHeaderLabel(current, scenes.length, recordedCount(scenes))}>
               {hasScenes ? `Scene ${current + 1} of ${scenes.length}` : 'No script'}
             </Text>
@@ -877,7 +902,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
               onPress={() => update({ current: current + 1 })}
             />
           </View>
-          <View style={styles.headerRight}>
+          <View style={[styles.headerRight, between && styles.headerSide]}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={() => setExportSheet(true)} />
             <IconButton label="Settings" glyph="⚙︎" disabled={editingScene || trimming || arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
           </View>
@@ -923,11 +948,11 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
       {/* Bottom: record flow. The trim box takes its place while trimming. */}
       <View
-        style={[styles.bottom, { paddingBottom: safe.bottom + space(1.5), paddingLeft: safe.left, paddingRight: safe.right }, trimming && styles.hidden]}
+        style={[styles.bottom, { paddingBottom: buttonBottom, paddingLeft: safe.left, paddingRight: safe.right }, trimming && styles.hidden]}
         onLayout={(e) => !trimming && setClearBottom(e.nativeEvent.layout.y)}
       >
         {/* Fixed-height slot so the timer or toast never moves the controls (and the face band edge). */}
-        <View style={styles.statusSlot}>
+        <View style={[styles.statusSlot, between && { justifyContent: 'flex-end' }]}>
           {recording && (
             <View style={styles.timer} accessibilityLabel={`Recording ${mm} minutes ${ss} seconds`}>
               <View style={styles.timerDot} />
@@ -963,13 +988,14 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           )}
         </View>
         {hasScenes && (
-          <SceneDots states={dotStates} kept={scenes.map((s) => !!s.clip)} current={current} disabled={locked} onPick={(i) => update({ current: i })} />
+          <SceneDots states={dotStates} kept={scenes.map((s) => !!s.clip)} current={current} width={dotsWidth} disabled={locked} onPick={(i) => update({ current: i })} />
         )}
         {pending ? (
-          <View style={styles.reviewRow}>
-            <Pill label="Retake" a11y="Delete this take and record again" onPress={retake} />
-            <Pill label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
+          <View style={[styles.reviewRow, { marginTop: buttonGap }]}>
+            <Pill beside={between} label="Retake" a11y="Delete this take and record again" onPress={retake} />
+            <Pill beside={between} label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
             <Pill
+              beside={between}
               label={pending.scene < scenes.length - 1 ? `Keep · Scene ${pending.scene + 2} ›` : 'Keep'}
               a11y="Save this take"
               active
@@ -977,18 +1003,20 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             />
           </View>
         ) : watching ? (
-          <View style={styles.reviewRow}>
-            <Pill label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
-            <Pill label="Done" a11y="Stop watching" active onPress={() => setWatching(null)} />
+          <View style={[styles.reviewRow, { marginTop: buttonGap }]}>
+            <Pill beside={between} label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
+            <Pill beside={between} label="Done" a11y="Stop watching" active onPress={() => setWatching(null)} />
           </View>
         ) : (
-          <View style={styles.controlRow}>
+          <View style={[styles.controlRow, { paddingHorizontal: edge, marginTop: buttonGap }]}>
             <View style={[styles.side, { justifyContent: 'flex-start' }]}>
               {zoomChips.map((c) => (
                 <Pill
                   key={c.label}
                   label={c.label}
                   a11y={`Zoom ${c.label}`}
+                  beside={between}
+                  width={!landscape && zoomChips.length > 2 ? chip : undefined}
                   active={Math.abs(zoom - c.z) < 0.05}
                   onPress={() => setZoom(c.z)}
                 />
@@ -1005,6 +1033,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
                 <IconButton
                   label={`Watch the saved take of scene ${current + 1}`}
                   glyph="▶︎"
+                  round={between}
                   disabled={editingScene || arming || busy !== null || count !== null}
                   onPress={() => setWatching(currentClip)}
                 />
@@ -1012,6 +1041,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
               <IconButton
                 label={position === 'front' ? 'Use back camera' : 'Use front camera'}
                 glyph="⟲"
+                round={between}
                 disabled={editingScene || arming || recording || count !== null}
                 onPress={() => setPosition(position === 'front' ? 'back' : 'front')}
               />
@@ -1101,6 +1131,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   );
 }
 
+/** From the side of a 44 icon button to its symbol, so the header's symbols line up with the video's edge. */
+const ICON_PAD = Platform.OS === 'ios' ? 15 : 12;
+
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center' },
@@ -1114,11 +1147,18 @@ const styles = StyleSheet.create({
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space(1) },
   sceneNav: { flexDirection: 'row', alignItems: 'center' },
+  // Equal sides keep the scene label in the middle of the screen; large text shrinks to fit between them.
+  headerSide: { flexDirection: 'row', flexGrow: 1, flexShrink: 0, flexBasis: 2 * touch },
+  // Under 356 wide this side gives way first, so the arrows never reach Export.
+  headerLeft: { flexShrink: 100, minWidth: touch },
+  sceneNavCentred: { flexShrink: 1 },
+  sceneLabelCentred: { minWidth: 84, flexShrink: 1 },
   sceneLabel: { ...type.header, color: colors.text, minWidth: 96, textAlign: 'center' },
-  headerRight: { flexDirection: 'row' },
+  headerRight: { flexDirection: 'row', justifyContent: 'flex-end' },
+  corners: { position: 'absolute', borderWidth: radius.video, borderRadius: 2 * radius.video, borderColor: colors.background },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, gap: space(1.5), alignItems: 'center' },
   hidden: { display: 'none' },
-  controlRow: { flexDirection: 'row', alignItems: 'center', width: '100%', paddingHorizontal: space(2) },
+  controlRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   side: { flex: 1, flexDirection: 'row', gap: space(0.5), alignItems: 'center' },
   reviewRow: { flexDirection: 'row', gap: space(1), minHeight: 72, alignItems: 'center' },
   timer: {
