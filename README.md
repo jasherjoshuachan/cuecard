@@ -8,6 +8,7 @@ then keep it, retake it, or move to the next scene. At the end, save the full vi
 one scene, or a separate clip per scene to your camera roll.
 
 No account, no cloud, no AI, no ads. Everything stays on your phone.
+See the [privacy policy](docs/privacy.md).
 
 ## Features
 
@@ -24,7 +25,8 @@ No account, no cloud, no AI, no ads. Everything stays on your phone.
 Splitting rules: a line like `Scene 1` (or `scene 2:`) starts a scene. With no such lines, blank
 lines split the scenes.
 
-Safe-zone insets are estimates (Aug 2026) and will be checked against real platform screenshots.
+Safe-zone lines for Reels, TikTok and Shorts follow each platform's own ad guide (checked Dec 2026).
+LinkedIn and landscape YouTube are estimates.
 
 ## Build it
 
