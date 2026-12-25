@@ -112,7 +112,7 @@ The step is drawn as part of the outline: the line steps in at that height and t
 ## 7. Constraints
 
 - Stack: Expo (React Native, TypeScript) with `react-native-vision-camera` v5 (exposure bias, zoom and fps constraints confirmed in its docs, 22 Dec 2026). Joining clips: small native module, AVFoundation on iOS and Media3 Transformer on Android (planned, untested).
-- Platforms: iPhone and Android. Minimum OS: iOS 17, Android 10 (assumed).
+- Platforms: iPhone and Android. No iPad version for now (Jasher, 25 Dec 2026): it was never tested there, and Apple would want iPad screenshots. Minimum OS: iOS 17, Android 10 (assumed).
 - Orientations: portrait and landscape.
 - Dark mode: the app is always dark (camera UI).
 - Lightweight: no account, no network calls, no analytics, no ads. Target install size under 40 MB (assumed). Cold start to live preview under 1.5 s on an iPhone 13 or newer (assumed).
