@@ -41,16 +41,21 @@ function useRepeat(player: VideoPlayer, range: Trim | undefined) {
 export function TakePlayer({
   uri,
   frame,
+  corner,
   muted,
   onToggleSound,
   trim,
   trimming,
   landscape,
+  trimEdge,
+  trimBottom,
   onTrimCancel,
   onTrimSave,
 }: {
   uri: string;
   frame: Rect;
+  /** Corner radius of the video. */
+  corner: number;
   muted: boolean;
   onToggleSound: () => void;
   /** The part to play; the whole take without it. */
@@ -58,6 +63,9 @@ export function TakePlayer({
   /** The trim is being changed. */
   trimming: boolean;
   landscape: boolean;
+  /** Space beside and under the trim box. */
+  trimEdge: number;
+  trimBottom: number;
   onTrimCancel: () => void;
   /** Undefined when the whole take is kept. */
   onTrimSave: (trim: Trim | undefined) => void;
@@ -127,7 +135,7 @@ export function TakePlayer({
   return (
     <>
       <Pressable
-        style={[styles.box, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}
+        style={[styles.box, { left: frame.x, top: frame.y, width: frame.width, height: frame.height, borderRadius: corner }]}
         onPress={onToggleSound}
         accessibilityRole="button"
         accessibilityLabel={
@@ -152,6 +160,9 @@ export function TakePlayer({
           range={range}
           held={held}
           landscape={landscape}
+          edge={trimEdge}
+          bottom={trimBottom}
+          under={corner > 0}
           onHold={(end) => {
             player.pause();
             setHeld(end);
@@ -176,6 +187,6 @@ export function TakePlayer({
 }
 
 const styles = StyleSheet.create({
-  box: { position: 'absolute', backgroundColor: colors.background, justifyContent: 'center' },
+  box: { position: 'absolute', overflow: 'hidden', backgroundColor: colors.background, justifyContent: 'center' },
   error: { ...type.label, color: colors.textSecondary, textAlign: 'center' },
 });
