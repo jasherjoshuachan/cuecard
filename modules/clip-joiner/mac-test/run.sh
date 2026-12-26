@@ -98,4 +98,12 @@ check "eight trimmed takes: sound no longer than the picture (${drift}s over)" "
 j=$(probe "$work/tagcut.mp4")
 check "trimmed take with a rotation tag: upright 1080x1920" "python3 -c 'import json,sys;d=json.loads(sys.argv[1]);v=[s for s in d[\"streams\"] if s[\"codec_type\"]==\"video\"][0];assert (v[\"width\"],v[\"height\"])==(1080,1920),v' '$j'"
 
+# A trimmed take keeps its frame rate, 4K at 60 too.
+for size in 1080x1920 2160x3840; do
+  ffmpeg -v error -y -f lavfi -i "color=c=red:size=$size:rate=60:duration=1" -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$work/f60.mp4"
+  "$work/join" "$work/f60cut.mp4" "$work/f60.mp4@0.2-0.8" >/dev/null
+  fps=$(ffprobe -v error -select_streams v -show_entries stream=avg_frame_rate -of csv=p=0 "$work/f60cut.mp4")
+  check "trimmed $size take at 60 fps: still 60 ($fps)" "[ '$fps' = 60/1 ]"
+done
+
 exit $fail
