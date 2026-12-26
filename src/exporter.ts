@@ -7,7 +7,7 @@ import { takeSeconds, type Trim } from './trim.ts';
 /** 'full': every take joined into one video. 'scene': the open scene's take. 'clips': every take on its own. */
 export type ExportKind = 'full' | 'scene' | 'clips';
 
-/** One take to save: its file name and the part to use. With a `finish` (src/pro.ts), that and the scene's words too. */
+/** One take to save: its file name and the part to use. With the add-on (src/pro.ts), its choice and the scene too. */
 export type Take = { clip: string; trim?: Trim; finish?: string; text?: string };
 
 /** The scenes' takes, in order. */

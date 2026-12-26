@@ -26,7 +26,7 @@ export type Settings = {
   sameLook: boolean;
   /** Brightness (exposure bias): stops on iPhone, camera steps on Android. */
   exposure: number;
-  /** What the add-on (src/pro.ts) puts on saved videos, as last chosen. */
+  /** The add-on's stored choice (src/pro.ts). */
   finish?: string;
 };
 export type { Script } from './library';

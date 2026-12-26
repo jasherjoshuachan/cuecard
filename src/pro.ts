@@ -2,7 +2,7 @@ import type { VideoPlayer } from 'expo-video';
 import type { ComponentType } from 'react';
 import type { Rect } from './frame';
 
-/** One take to save, its scene's words and the part to use. */
+/** One take to save. */
 export type FinishTake = { uri: string; text: string; start?: number; end?: number };
 
 export type FinishOverlayProps = { player: VideoPlayer; take: FinishTake; finish: string | undefined; frame: Rect };
