@@ -54,7 +54,8 @@
           }
         }
       ],
-      "./plugins/withReleasePermissions"
+      "./plugins/withReleasePermissions",
+      "./plugins/withBackupRules"
     ]
   }
 }

@@ -1,6 +1,6 @@
 # Cuecard privacy policy
 
-Effective 25 December 2026. Applies to the Cuecard app for iPhone and Android, made by Jasher Chan.
+Effective 26 December 2026. Applies to the Cuecard app for iPhone and Android, made by Jasher Chan.
 
 **Cuecard doesn't collect any data.** Your scripts and videos are stored on your phone. They are never sent to us or to anyone else by the app.
 
@@ -30,7 +30,8 @@ Cuecard keeps your scripts, your recorded takes and your settings in its own pri
 
 Your phone may make its own copies, under your settings and not ours:
 
-- If phone backup is on (iCloud on iPhone, Google on Android), the backup can include Cuecard's scripts, takes and settings.
+- **iPhone:** if iCloud Backup is on, the backup can include Cuecard's scripts, takes and settings.
+- **Android:** if Google backup is on, it can include Cuecard's scripts and settings. It leaves your takes out, because Google skips an app completely once it holds more than 25 MB. Export the videos you want to keep. Copying straight from one phone to another can include your takes too.
 - If your photo library syncs to a service such as iCloud Photos or Google Photos, exported videos can sync too.
 
 Apple's or Google's privacy policy covers those copies.
