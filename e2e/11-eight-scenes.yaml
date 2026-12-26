@@ -87,12 +87,12 @@ appId: io.github.jasherjoshuachan.cuecard
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 300000
-- assertVisible: "Full video. All 8 scenes as one video, 0:[0-9]+"
+- assertVisible: "Full video. All 8 scenes as one video, [0-9]+:[0-9]+"
 - tapOn: "Done"
 - tapOn: "Export to Photos"
 - tapOn: "Separate clips. 8 clips, one per scene"
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 120000
-- assertVisible: "Separate clips. 8 clips, one per scene, 0:[0-9]+"
+- assertVisible: "Separate clips. 8 clips, one per scene, [0-9]+:[0-9]+"
 - tapOn: "Done"

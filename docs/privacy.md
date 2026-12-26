@@ -42,7 +42,7 @@ Apple's or Google's privacy policy covers those copies.
 
 ## How long it's kept, and how to delete it
 
-Everything stays until you delete it. One exception: on iPhone, after you use Send to…, Cuecard keeps the video it handed over until your next export or the next time the app starts, so the other app can finish reading it. Then it deletes it.
+Everything stays until you delete it. One exception: on iPhone, after you use Send to…, Cuecard keeps the joined or trimmed video it made for that until your next export or the next time the app starts, so the other app can finish reading it. Then it deletes that video. Your takes stay.
 
 - **One take:** record the scene again and keep the new take, or change the scene's words and choose Remove take.
 - **A script and its takes:** delete the script in the script list.
