@@ -27,7 +27,7 @@ npx expo-doctor              # dependency and config checks
 - `src/`: pure logic (`script.ts` splitter, `safeZones.ts`, `frame.ts`, `store.ts`) and `components/`.
 - `modules/clip-joiner/`: local native module that joins clips, cuts trimmed ones and makes filmstrip pictures. iOS logic is in `ios/ClipJoin.swift` (no Expo import) so `mac-test/run.sh` can run it on macOS against generated clips; Android uses Media3 Transformer.
 - `modules/capture-buttons/`: volume buttons and Bluetooth remotes as a shutter. iOS uses AVCaptureEventInteraction (17.2+, only fires while a capture session runs); Android wraps the activity window's key callback, so no generated file changes.
-- `modules/share-menu/`: the phone's own share menu with video files. Android gets the gallery copy's content URI (`Asset.id`); iPhone gets our own file, because Cuecard may only add to Photos. So on iPhone an export's files stay until the next export or start.
+- `modules/share-menu/`: the phone's own share menu with video files. Android gets the gallery copy's content URI (`Asset.id`); iPhone gets our own file (a whole take as a copy in the export folder), because Cuecard may only add to Photos. So on iPhone an export's files stay until the next export or start.
 - `tests/`: Node's built-in test runner on the pure logic (`node --test tests/`).
 - `e2e/`: Maestro flows (Android emulator, iOS simulator without camera). `e2e-ios/`: XCUITest for a real
   iPhone (record, volume keys, export), run with `scripts/e2e-ios.sh`; see its README.

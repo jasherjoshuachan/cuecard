@@ -61,6 +61,7 @@ import { lowStorageWarning } from './src/storage';
 import {
   clearExports,
   clipUri,
+  copyForExport,
   deleteClip,
   deletePath,
   fileUri,
@@ -660,8 +661,12 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     clearExports();
     const input = ({ clip, trim }: Take) => ({ uri: clipUri(clip), ...trim });
     const join = (parts: Take[]) => ClipJoiner.join(parts.map(input), joinedOutputUri());
-    // A trimmed take is cut into a new file first; a whole one is used as it is.
-    const fileOf = async (take: Take) => (take.trim ? join([take]) : clipUri(take.clip));
+    // A trimmed take is cut into a new file first. A whole one is used as it is, but on iPhone, where our own file
+    // is shared, as a copy: recording the scene again must not take the video from an app still reading it.
+    const fileOf = async (take: Take) => {
+      if (take.trim) return join([take]);
+      return Platform.OS === 'ios' ? copyForExport(take.clip) : clipUri(take.clip);
+    };
     // Saves a file and says where to share it from: Android's gallery copy, which outlives our file. On iPhone
     // Cuecard may only add to Photos, not read it, so our own file is shared.
     const toPhotos = async (file: string) => {
