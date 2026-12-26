@@ -16,7 +16,7 @@ scripts/e2e.sh e2e/05-countdown.yaml                                   # one flo
 | `03-scripts` | New script, text size per script, Edit keeps takes, Copy, Delete, empty state |
 | `04-volume-keys` | Volume keys start and stop recording only on the camera screen |
 | `05-countdown` | Countdown setting, cancel, Watch disabled while counting, volume keys through the countdown |
-| `06-export` | Save to Photos: the full video, this scene only, separate clips, and the note when a scene has no take |
+| `06-export` | Save to Photos: the full video, this scene only, separate clips, the note when a scene has no take, and Send to… opening the share menu |
 | `07-takes-safe` | A take under review survives closing the app; adding a scene above a recorded one keeps its take |
 | `08-mic-off` | Microphone refused: the notice shows, hides during a take, and Settings names the resolution really recorded (needs a camera below 4K, like the emulator's) |
 | `09-edit-scene` | Tapping the card: Cancel, Save, no words, everything locked while typing, and Keep take / Remove take when the scene has one |

@@ -28,19 +28,29 @@ appId: io.github.jasherjoshuachan.cuecard
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 240000
-- assertVisible: "The full video, 2 scenes."
-- tapOn: "OK"
+- assertVisible: "Full video. All 2 scenes as one video, 0:[0-9]+"
+# The phone's own share menu opens over the panel, and Back returns to it.
+- tapOn: "Send to…"
+- extendedWaitUntil:
+    notVisible: "Pick TikTok, Instagram or another app"
+    timeout: 15000
+- assertNotVisible: "Could not open the share menu"
+- back
+- extendedWaitUntil:
+    visible: "Pick TikTok, Instagram or another app"
+    timeout: 15000
+- tapOn: "Done"
 - tapOn: "Export to Photos"
 - tapOn: "This scene only. Scene 2"
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 60000
-- assertVisible: "Scene 2."
-- tapOn: "OK"
+- assertVisible: "This scene only. Scene 2, 0:[0-9]+"
+- tapOn: "Done"
 - tapOn: "Export to Photos"
 - tapOn: "Separate clips. 2 clips, one per scene"
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 60000
-- assertVisible: "2 separate clips."
-- tapOn: "OK"
+- assertVisible: "Separate clips. 2 clips, one per scene, 0:[0-9]+"
+- tapOn: "Done"

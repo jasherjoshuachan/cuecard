@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { exportRows, leftOutNote, saveClips, someSaved, type Take, takesOf } from '../src/exporter.ts';
+import { exportRows, leftOutNote, saveClips, savedRow, someSaved, type Take, takesOf } from '../src/exporter.ts';
 
 const take = (n: number, duration?: number) => ({ text: `line ${n}`, takes: 1, clip: `${n}.mp4`, duration });
 const empty = (n: number) => ({ text: `line ${n}`, takes: 0 });
@@ -50,55 +50,57 @@ function setup() {
   const save = async ({ clip }: Take) => {
     if (clip === fail.clip) throw new Error('clip');
     photos.push(clip);
+    return `photos/${clip}`;
   };
-  return { photos, fail, save };
+  const again = async (_: Take, was: string) => was;
+  return { photos, fail, save, again };
 }
 
 test('trying again after a failure adds no second copies, and a later export saves everything again', async () => {
-  const { photos, fail, save } = setup();
-  const saved = new Set<string>();
+  const { photos, fail, save, again } = setup();
+  const saved = new Map<string, string>();
   fail.clip = 'b';
-  await assert.rejects(saveClips(clips('a', 'b'), saved, save));
+  await assert.rejects(saveClips(clips('a', 'b'), saved, save, again));
   fail.clip = '';
-  await saveClips(clips('a', 'b'), saved, save);
+  await saveClips(clips('a', 'b'), saved, save, again);
   assert.deepEqual(photos, ['a', 'b']);
-  await saveClips(clips('a', 'b'), saved, save);
+  await saveClips(clips('a', 'b'), saved, save, again);
   assert.deepEqual(photos, ['a', 'b', 'a', 'b']);
 });
 
 test("another script's export does not forget what a failed one already saved", async () => {
-  const { photos, fail, save } = setup();
-  const saved = new Set<string>();
+  const { photos, fail, save, again } = setup();
+  const saved = new Map<string, string>();
   fail.clip = 'b';
-  await assert.rejects(saveClips(clips('a', 'b'), saved, save));
+  await assert.rejects(saveClips(clips('a', 'b'), saved, save, again));
   fail.clip = '';
-  await saveClips(clips('c'), saved, save);
-  await saveClips(clips('a', 'b'), saved, save);
+  await saveClips(clips('c'), saved, save, again);
+  await saveClips(clips('a', 'b'), saved, save, again);
   assert.deepEqual(photos, ['a', 'c', 'b']);
 });
 
 test('a take trimmed again after a failed try is saved again', async () => {
-  const { photos, fail, save } = setup();
-  const saved = new Set<string>();
+  const { photos, fail, save, again } = setup();
+  const saved = new Map<string, string>();
   const cut = (end: number): Take => ({ clip: 'a', trim: { start: 1, end } });
   fail.clip = 'b';
-  await assert.rejects(saveClips([cut(4), { clip: 'b' }], saved, save));
+  await assert.rejects(saveClips([cut(4), { clip: 'b' }], saved, save, again));
   assert.equal(someSaved([cut(4)], saved), true);
   assert.equal(someSaved([cut(3)], saved), false);
   fail.clip = '';
-  await saveClips([cut(3), { clip: 'b' }], saved, save);
+  await saveClips([cut(3), { clip: 'b' }], saved, save, again);
   assert.deepEqual(photos, ['a', 'a', 'b']);
 });
 
 test('a finished export forgets a take saved whole before it was trimmed', async () => {
-  const { photos, fail, save } = setup();
-  const saved = new Set<string>();
+  const { photos, fail, save, again } = setup();
+  const saved = new Map<string, string>();
   fail.clip = 'b';
-  await assert.rejects(saveClips(clips('a', 'b'), saved, save));
+  await assert.rejects(saveClips(clips('a', 'b'), saved, save, again));
   fail.clip = '';
-  await saveClips([{ clip: 'a', trim: { start: 1, end: 4 } }, { clip: 'b' }], saved, save);
+  await saveClips([{ clip: 'a', trim: { start: 1, end: 4 } }, { clip: 'b' }], saved, save, again);
   assert.equal(saved.size, 0);
-  await saveClips(clips('a', 'b'), saved, save); // the trim undone
+  await saveClips(clips('a', 'b'), saved, save, again); // the trim undone
   assert.deepEqual(photos, ['a', 'a', 'b', 'a', 'b']);
 });
 
@@ -107,4 +109,23 @@ test('trimmed takes count and save only the kept part', () => {
   const scenes = [{ ...take(1, 9), trim }, take(2, 5), empty(3)];
   assert.deepEqual(exportRows(scenes, 0).map((r) => r.length), ['0:08', '0:03', '0:08']);
   assert.deepEqual(takesOf(scenes), [{ clip: '1.mp4', trim }, { clip: '2.mp4', trim: undefined }]);
+});
+
+test('the panel after a save names what was saved, with its length when known', () => {
+  const scenes = [take(1, 5), take(2, 6)];
+  assert.deepEqual(savedRow(scenes, 1, 'full'), { title: 'Full video', detail: 'All 2 scenes as one video, 0:11' });
+  assert.deepEqual(savedRow(scenes, 1, 'scene'), { title: 'This scene only', detail: 'Scene 2, 0:06' });
+  assert.deepEqual(savedRow(scenes, 1, 'clips'), { title: 'Separate clips', detail: '2 clips, one per scene, 0:11' });
+  assert.equal(savedRow([take(1)], 0, 'full').detail, '1 scene');
+});
+
+test('a second try shares every clip in order, also the ones it did not save again', async () => {
+  const { photos, fail, save } = setup();
+  const saved = new Map<string, string>();
+  fail.clip = 'c';
+  await assert.rejects(saveClips(clips('a', 'b', 'c'), saved, save, async (_, was) => was));
+  fail.clip = '';
+  const uris = await saveClips(clips('a', 'b', 'c'), saved, save, async ({ clip }, was) => (clip === 'b' ? 'cut again' : was));
+  assert.deepEqual(uris, ['photos/a', 'cut again', 'photos/c']);
+  assert.deepEqual(photos, ['a', 'b', 'c']);
 });

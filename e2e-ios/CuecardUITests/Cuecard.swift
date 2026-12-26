@@ -25,6 +25,12 @@ class CuecardTestCase: XCTestCase {
     XCTAssertTrue(element(label).waitForExistence(timeout: timeout), "not visible: \(label)", file: file, line: line)
   }
 
+  /// The panel after a save names what was saved, then its length, which differs per run.
+  func seeSaved(_ row: String, file: StaticString = #filePath, line: UInt = #line) {
+    let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(row), 0:")).firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 8), "not saved: \(row)", file: file, line: line)
+  }
+
   func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
     let b = button(label)
     XCTAssertTrue(b.waitForExistence(timeout: 8), "no button: \(label)", file: file, line: line)

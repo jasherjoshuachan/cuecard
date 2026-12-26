@@ -21,6 +21,7 @@ See the [privacy policy](docs/privacy.md).
 - Face band guide, adjustable text size, mirrored text for teleprompter glass
 - Portrait and landscape
 - Saves to Photos / Gallery what you pick: the full video, one scene, or a separate clip per scene
+- Send to… hands the saved video to TikTok, Instagram or any other app in the phone's share menu
 
 Splitting rules: a line like `Scene 1` (or `scene 2:`) starts a scene. With no such lines, blank
 lines split the scenes.
