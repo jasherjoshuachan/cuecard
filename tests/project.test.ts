@@ -66,7 +66,7 @@ test('a take never lands on a scene with other words', () => {
 
 test('when one of two identical scenes goes, the recorded one stays', () => {
   const twins = [{ text: 'Hi', takes: 0 }, { text: 'Hi', clip: 'take', takes: 1 }];
-  assert.deepEqual(planScript(twins, ['Hi']), { scenes: [twins[1]], dropped: [] });
+  assert.deepEqual(planScript(twins, ['Hi']), { scenes: [twins[1]], dropped: [], lost: 0 });
 });
 
 test('clipName strips old full paths', () => {
@@ -78,7 +78,7 @@ test('editing one scene in the card leaves every other scene alone', () => {
   const kept = editScene(old, 1, 'Two, changed', true);
   assert.deepEqual(kept, [old[0], { text: 'Two, changed', clip: 'b.mp4', takes: 2 }, old[2]]);
   // The kept take now belongs to the new words, also when the whole script is edited later.
-  assert.deepEqual(planScript(kept, ['One', 'Two, changed', 'Three']), { scenes: kept, dropped: [] });
+  assert.deepEqual(planScript(kept, ['One', 'Two, changed', 'Three']), { scenes: kept, dropped: [], lost: 0 });
   assert.deepEqual(editScene(old, 1, 'Two, changed', false), [old[0], { text: 'Two, changed', takes: 0 }, old[2]]);
 });
 
@@ -141,4 +141,18 @@ test('other versions never move to a scene that is not theirs: when unclear, the
   }
   const middle = [take('One'), openVersion(three, 1), take('Two')];
   assert.deepEqual(planScript(middle, ['One', 'B2', 'Two']).dropped, []);
+});
+
+test('other versions with words but no take are counted before a paste removes them', () => {
+  const lost = (old: ReturnType<typeof openVersion>[], texts: string[]) => planScript(old, texts).lost;
+  const old = [openVersion(three, 0), take('Two')];
+  // B has no take; A and C have one and are in `dropped`.
+  assert.equal(lost(old, ['New', 'A2', 'Two']), 1);
+  assert.equal(lost(old, ['Two']), 1);
+  assert.equal(lost(old, ['A2', 'Two']), 0);
+  assert.equal(lost(old, ['A', 'Two', 'More']), 0);
+  // The words are still in the script, as a scene of their own.
+  assert.equal(lost(old, ['B', 'New', 'Two']), 0);
+  // The open words are in the text the user edits, so changing them is no surprise.
+  assert.equal(lost([take('One'), take('Two')], ['Two']), 0);
 });

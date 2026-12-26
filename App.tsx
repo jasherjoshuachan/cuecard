@@ -595,16 +595,20 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       setEditor(null);
       return;
     }
-    const { scenes: nextScenes, dropped } = planScript(scenes, texts);
+    const { scenes: nextScenes, dropped, lost } = planScript(scenes, texts);
     const apply = () => {
       dropped.forEach(saver.discard);
       update({ title, scenes: nextScenes, current: Math.min(current, nextScenes.length - 1) });
       setEditor(null);
     };
-    if (dropped.length === 0) return apply();
+    if (dropped.length === 0 && lost === 0) return apply();
+    const takes = `${dropped.length} recorded ${dropped.length === 1 ? 'take' : 'takes'}`;
+    const versions = `${lost} other ${lost === 1 ? 'version' : 'versions'} of a scene`;
     Alert.alert(
-      `${dropped.length} recorded ${dropped.length === 1 ? 'take' : 'takes'} will be removed`,
-      'Scenes whose words changed, or that were removed, lose their takes. Unchanged scenes keep theirs.',
+      `${[dropped.length && takes, lost && versions].filter(Boolean).join(' and ')} will be removed`,
+      dropped.length
+        ? 'Scenes whose words changed, or that were removed, lose their takes. Unchanged scenes keep theirs.'
+        : 'They belong to a scene that is not in the new script.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove and use script', style: 'destructive', onPress: apply },
