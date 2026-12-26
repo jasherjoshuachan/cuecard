@@ -1,5 +1,5 @@
 import { useVideoPlayer, type VideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import type { Rect } from '../frame';
 import { colors, type } from '../theme';
@@ -51,6 +51,7 @@ export function TakePlayer({
   trimBottom,
   onTrimCancel,
   onTrimSave,
+  over,
 }: {
   uri: string;
   frame: Rect;
@@ -69,6 +70,8 @@ export function TakePlayer({
   onTrimCancel: () => void;
   /** Undefined when the whole take is kept. */
   onTrimSave: (trim: Trim | undefined) => void;
+  /** Drawn over the video. */
+  over?: (player: VideoPlayer) => ReactNode;
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -150,6 +153,7 @@ export function TakePlayer({
           surfaceType="textureView" // Android: draws above the camera view reliably
           pointerEvents="none"
         />
+        {!failed && over?.(player)}
         {failed && <Text style={styles.error}>This take can’t be played.</Text>}
       </Pressable>
       {trimming && (

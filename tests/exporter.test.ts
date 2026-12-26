@@ -129,3 +129,20 @@ test('a second try shares every clip in order, also the ones it did not save aga
   assert.deepEqual(uris, ['photos/a', 'cut again', 'photos/c']);
   assert.deepEqual(photos, ['a', 'b', 'c']);
 });
+
+test('a finish goes with each take, and a new finish or new words save it again after a failed try', async () => {
+  const scenes = [take(1), empty(2)];
+  assert.deepEqual(takesOf(scenes), [{ clip: '1.mp4', trim: undefined }]);
+  assert.deepEqual(takesOf(scenes, 'x'), [{ clip: '1.mp4', trim: undefined, finish: 'x', text: 'line 1' }]);
+  const saved = new Map<string, string>();
+  const keep = async (t: Take) => {
+    await saveClips([t, { clip: 'bad' }], saved, async ({ clip }) => (clip === 'bad' ? Promise.reject(new Error('full')) : 'photo'), async () => 'again').catch(() => {});
+    return [...saved.keys()].length;
+  };
+  assert.equal(await keep(takesOf(scenes, 'x')[0]), 1);
+  assert.equal(await keep(takesOf(scenes, 'x')[0]), 1);
+  assert.equal(await keep(takesOf(scenes, 'y')[0]), 2);
+  assert.equal(await keep({ ...takesOf(scenes, 'y')[0], text: 'other' }), 3);
+  await saveClips(takesOf(scenes, 'y'), saved, async () => 'photo', async () => 'again');
+  assert.equal(saved.size, 0);
+});

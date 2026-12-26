@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraLayout, CHIP_GAPS, HEADER, HEADER_WIDTH, RECORD, surroundWidth, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
+import { cameraLayout, finishFrame, CHIP_GAPS, HEADER, HEADER_WIDTH, RECORD, surroundWidth, TRIM_BOX, trimFrame, videoFrame } from '../src/frame.ts';
 
 test('tall portrait phone: full width, letterboxed top and bottom', () => {
   const r = videoFrame(393, 852);
@@ -119,4 +119,15 @@ test('a 4:3 camera picture never shows beside the video, on phones and tablets, 
       assert.ok(f.x - s <= 0 && f.y - s <= 0, `${name} ${w} x ${h}: edge`);
     }
   }
+});
+
+test('the video keeps its shape beside the add-on panel and never touches it', () => {
+  const upright = finishFrame(cameraLayout(402, 874, { top: 62, bottom: 34 }), 402, 874, { top: 62, bottom: 34, left: 0 }, { width: 402, height: 212 });
+  assert.deepEqual([upright.y, Math.round(upright.width), Math.round(upright.height)], [110, 297, 528]);
+  assert.ok(Math.abs(upright.x + upright.width / 2 - 201) < 0.01);
+  // A 16:9 phone, where the video usually fills the screen: under the header here.
+  const small = finishFrame(cameraLayout(375, 667, { top: 20, bottom: 0 }), 375, 667, { top: 20, bottom: 0, left: 0 }, { width: 375, height: 178 });
+  assert.ok(small.y === 68 && small.y + small.height <= 667 - 178 - 24 + 0.01);
+  const side = finishFrame(cameraLayout(874, 402, { top: 0, bottom: 21 }), 874, 402, { top: 0, bottom: 21, left: 62 }, { width: 402, height: 402 });
+  assert.ok(side.x >= 62 && side.x + side.width <= 874 - 402 - 24 + 0.01 && Math.abs(side.width / side.height - 16 / 9) < 0.01);
 });

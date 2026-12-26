@@ -7,11 +7,12 @@ import { takeSeconds, type Trim } from './trim.ts';
 /** 'full': every take joined into one video. 'scene': the open scene's take. 'clips': every take on its own. */
 export type ExportKind = 'full' | 'scene' | 'clips';
 
-/** One take to save: its file name and the part to use. */
-export type Take = { clip: string; trim?: Trim };
+/** One take to save: its file name and the part to use. With a `finish` (src/pro.ts), that and the scene's words too. */
+export type Take = { clip: string; trim?: Trim; finish?: string; text?: string };
 
 /** The scenes' takes, in order. */
-export const takesOf = (scenes: Scene[]): Take[] => scenes.flatMap(({ clip, trim }) => (clip ? [{ clip, trim }] : []));
+export const takesOf = (scenes: Scene[], finish?: string): Take[] =>
+  scenes.flatMap(({ clip, trim, text }) => (clip ? [{ clip, trim, ...(finish !== undefined && { finish, text }) }] : []));
 
 export type ExportRow = { kind: ExportKind; title: string; detail: string; length?: string; disabled?: boolean };
 
@@ -54,8 +55,9 @@ export function leftOutNote(scenes: Scene[]): string | undefined {
   return `${start} Scenes ${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]} are left out.`;
 }
 
-/** Names a take and its trim, so a take trimmed again after a failed try is saved again. */
-const keyOf = ({ clip, trim }: Take) => (trim ? `${clip} ${trim.start}-${trim.end}` : clip);
+/** Names a take, its trim and its finish, so a take changed after a failed try is saved again. */
+const keyOf = ({ clip, trim, finish, text }: Take) =>
+  [clip, trim && `${trim.start}-${trim.end}`, finish !== undefined && `${finish}: ${text}`].filter(Boolean).join(' ');
 
 /** True when a failed try already put some of these takes in Photos. */
 export const someSaved = (takes: Take[], saved: Map<string, string>) => takes.some((t) => saved.has(keyOf(t)));

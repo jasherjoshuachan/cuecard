@@ -25,6 +25,8 @@ const HEADER_GAP = 4;
 const RECORD_GAP = 12;
 const RECORD_BOTTOM = 8;
 const MIN_EDGE = 16;
+/** Between the video and the add-on's panel. */
+const PANEL_GAP = 24;
 /** The header's two equal sides (88 each) and its scene arrows and label (172). */
 export const HEADER_WIDTH = 348;
 /** Three zoom chips with 4 between them and 8 to the record button take 3 chips + CHIP_GAPS. */
@@ -85,6 +87,32 @@ export function trimFrame({ frame, between }: CameraLayout): Rect {
   const height = frame.height - (TRIM_BOX - RECORD);
   const width = height * (9 / 16);
   return { x: frame.x + (frame.width - width) / 2, y: frame.y, width, height };
+}
+
+/**
+ * The video beside the add-on's panel (src/pro.ts): above it, or left of it with the phone on its side. `panel` is
+ * the panel's size, safe area included.
+ */
+export function finishFrame(
+  { frame, between }: CameraLayout,
+  screenW: number,
+  screenH: number,
+  safe: { top: number; bottom: number; left: number },
+  panel: { width: number; height: number },
+): Rect {
+  const landscape = screenW > screenH;
+  const area = landscape
+    ? { x: safe.left + PANEL_GAP, y: safe.top + PANEL_GAP, right: screenW - panel.width - PANEL_GAP, bottom: screenH - safe.bottom - PANEL_GAP }
+    : { x: 0, y: between ? frame.y : safe.top + HEADER + HEADER_GAP, right: screenW, bottom: screenH - panel.height - PANEL_GAP };
+  const aspect = landscape ? 16 / 9 : 9 / 16;
+  const width = Math.max(0, Math.min(frame.width, area.right - area.x, (area.bottom - area.y) * aspect));
+  const height = width / aspect;
+  return {
+    x: area.x + (area.right - area.x - width) / 2,
+    y: landscape ? area.y + (area.bottom - area.y - height) / 2 : area.y,
+    width,
+    height,
+  };
 }
 
 function chipWidth(screenW: number, edge: number): number {
