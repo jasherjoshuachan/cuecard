@@ -1,13 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { type ExportKind, exportRows, leftOutNote } from '../exporter';
-import type { Scene } from '../project';
+import type { ExportKind, ExportRow } from '../exporter';
 import { colors, space, type } from '../theme';
 import { Sheet } from './Sheet';
 
 type Props = {
   visible: boolean;
-  scenes: Scene[];
-  current: number;
+  rows: ExportRow[];
+  /** What is left out, if anything. */
+  note?: string;
   landscape: boolean;
   onClose: () => void;
   onPick: (kind: ExportKind) => void;
@@ -16,12 +16,11 @@ type Props = {
 };
 
 /** What to save to Photos: the full video, the open scene, or every scene on its own. A tap saves. */
-export function ExportSheet({ visible, scenes, current, landscape, onClose, onPick, finish }: Props) {
-  const note = leftOutNote(scenes);
+export function ExportSheet({ visible, rows, note, landscape, onClose, onPick, finish }: Props) {
   return (
     <Sheet visible={visible} title="Save to Photos" closeLabel="Cancel" onClose={onClose} landscape={landscape}>
       {note && <Text style={styles.note}>{note}</Text>}
-      {exportRows(scenes, current).map((r) => (
+      {rows.map((r) => (
         <Pressable
           key={r.kind}
           onPress={() => onPick(r.kind)}

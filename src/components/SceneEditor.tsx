@@ -13,10 +13,12 @@ type Props = {
   floor: number;
   onCancel: () => void;
   onSave: (text: string) => void;
+  /** Offers Delete between Cancel and Save. */
+  onDelete?: () => void;
 };
 
 /** The cue card while its words are being changed. */
-export function SceneEditor({ scene, initial, size, width, floor, onCancel, onSave }: Props) {
+export function SceneEditor({ scene, initial, size, width, floor, onCancel, onSave, onDelete }: Props) {
   const [text, setText] = useState(initial);
   const [top, setTop] = useState(0);
   const [keyboardTop, setKeyboardTop] = useState(() => Keyboard.metrics()?.screenY ?? Infinity);
@@ -64,6 +66,11 @@ export function SceneEditor({ scene, initial, size, width, floor, onCancel, onSa
         <Pressable style={styles.action} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel editing">
           <Text style={styles.cancel} maxFontSizeMultiplier={1.4}>Cancel</Text>
         </Pressable>
+        {onDelete && (
+          <Pressable style={styles.action} onPress={onDelete} accessibilityRole="button" accessibilityLabel="Delete these words">
+            <Text style={styles.delete} maxFontSizeMultiplier={1.4}>Delete</Text>
+          </Pressable>
+        )}
         <Pressable
           style={[styles.action, !words && { opacity: 0.3 }]}
           onPress={() => onSave(words)}
@@ -101,5 +108,6 @@ const styles = StyleSheet.create({
   actionsBeside: { gap: space(2), marginTop: 0, borderTopWidth: 0 },
   action: { minHeight: touch, minWidth: touch, justifyContent: 'center' },
   cancel: { color: colors.textSecondary, fontSize: 17 },
+  delete: { color: colors.record, fontSize: 17, textAlign: 'center' },
   save: { color: colors.warning, fontSize: 17, fontWeight: '600', textAlign: 'right' },
 });

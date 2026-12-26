@@ -1,6 +1,8 @@
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { recordedCount } from '../a11y';
 import { byRecent, type Script, titleFor } from '../library';
+import { clipsIn } from '../project';
 import { colors, radius, space, touch, type } from '../theme';
 import { formatDuration, keptSeconds, scriptReadingSeconds } from '../timing';
 
@@ -20,7 +22,7 @@ type Props = {
 export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, onNew, onDelete, onDuplicate }: Props) {
   const insets = useSafeAreaInsets();
   const confirmDelete = (s: Script) => {
-    const recorded = s.scenes.filter((sc) => sc.clip).length;
+    const recorded = s.scenes.flatMap(clipsIn).length;
     Alert.alert(
       `Delete “${titleFor(s)}”?`,
       recorded > 0
@@ -60,7 +62,7 @@ export function ScriptList({ visible, scripts, active, onClose, onOpen, onEdit, 
           contentContainerStyle={{ gap: space(1), paddingBottom: space(2) }}
           ListEmptyComponent={<Text style={styles.empty}>No scripts yet. Tap New to paste one.</Text>}
           renderItem={({ item: s }) => {
-            const recorded = s.scenes.filter((sc) => sc.clip).length;
+            const recorded = recordedCount(s.scenes);
             const read = formatDuration(scriptReadingSeconds(s.scenes));
             const kept = keptSeconds(s.scenes);
             const isActive = s.id === active;
