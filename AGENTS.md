@@ -43,5 +43,7 @@ npx expo-doctor              # dependency and config checks
   guides map onto the recorded frame. Never give the camera a box of another shape.
 - expo-file-system 58: `move()` and `write()` are async. Use `moveSync` / `writeSync` (or await) so a
   step finishes before the next one; never delete an old take until the new one is in place.
+- Android cloud backup skips an app over 25 MB, so `plugins/withBackupRules.js` keeps videos out of it. New big files go in a folder
+  listed there; new small settings files must be added to its Android 9 to 11 list.
 - Store clip file names, not full paths: the iOS app folder can move on update or reinstall.
 - An `AVAssetTrack` does not keep its `AVURLAsset` alive. Hold the assets until the export completes.
