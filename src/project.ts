@@ -57,10 +57,11 @@ function pairInOrder(old: Scene[], texts: string[]): number[] {
  * take even when scenes are added, removed or moved around it. Unchanged scenes are matched in order, so
  * lines that repeat keep their own takes; a scene that moved then gets the first unused one with its words.
  * A scene whose words changed in place keeps its other versions, and opens the one that has the new words. When it is
- * not clear which scene it became, its takes are dropped too, so the user is asked first.
- * Returns the new scenes and the takes that would be dropped (changed or removed scenes).
+ * not clear which scene it became, its versions are dropped too.
+ * Returns the new scenes, the takes that would be dropped (changed or removed scenes), and `lost`: how many other
+ * versions without a take would go. The pasted text never shows those words, so the user is asked first.
  */
-export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dropped: string[] } {
+export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dropped: string[]; lost: number } {
   const from = pairInOrder(old, texts);
   const used = new Set(from);
   const cameFrom = texts.map((text, i) => {
@@ -79,7 +80,9 @@ export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dr
   });
   const kept = new Set(scenes.flatMap(clipsIn));
   const dropped = old.flatMap(clipsIn).filter((c) => !kept.has(c));
-  return { scenes, dropped };
+  const words = new Set(scenes.flatMap(versionsOf).map((v) => v.text));
+  const lost = old.flatMap((s) => s.others ?? []).filter((v) => !v.clip && !words.has(v.text)).length;
+  return { scenes, dropped, lost };
 }
 
 /** A scene with other versions, given new words: opens the version that has them, or puts them in the open one. */
