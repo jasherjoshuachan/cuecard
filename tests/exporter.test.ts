@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { exportRows, leftOutNote, saveClips, savedRow, someSaved, type Take, takesOf } from '../src/exporter.ts';
+import { exportRows, leftOutNote, savedRow, saveVideos, singleTakes, someSaved, type Take, takesOf, type Video } from '../src/exporter.ts';
 
 const take = (n: number, duration?: number) => ({ text: `line ${n}`, takes: 1, clip: `${n}.mp4`, duration });
 const empty = (n: number) => ({ text: `line ${n}`, takes: 0 });
@@ -42,17 +42,17 @@ test('the note names up to four scenes that are left out, then counts them', () 
   assert.equal(leftOutNote([take(1), take(2), ...[3, 4, 5, 6, 7].map(empty)]), '2 of 7 scenes are recorded. The other 5 are left out.');
 });
 
-const clips = (...names: string[]): Take[] => names.map((clip) => ({ clip }));
+const clips = (...names: string[]): Video[] => names.map((clip) => [{ clip }]);
 
 function setup() {
   const photos: string[] = [];
   const fail = { clip: '' };
-  const save = async ({ clip }: Take) => {
+  const save = async ([{ clip }]: Video) => {
     if (clip === fail.clip) throw new Error('clip');
     photos.push(clip);
     return `photos/${clip}`;
   };
-  const again = async (_: Take, was: string) => was;
+  const again = async (_: Video, was: string) => was;
   return { photos, fail, save, again };
 }
 
@@ -60,11 +60,11 @@ test('trying again after a failure adds no second copies, and a later export sav
   const { photos, fail, save, again } = setup();
   const saved = new Map<string, string>();
   fail.clip = 'b';
-  await assert.rejects(saveClips(clips('a', 'b'), saved, save, again));
+  await assert.rejects(saveVideos(clips('a', 'b'), saved, save, again));
   fail.clip = '';
-  await saveClips(clips('a', 'b'), saved, save, again);
+  await saveVideos(clips('a', 'b'), saved, save, again);
   assert.deepEqual(photos, ['a', 'b']);
-  await saveClips(clips('a', 'b'), saved, save, again);
+  await saveVideos(clips('a', 'b'), saved, save, again);
   assert.deepEqual(photos, ['a', 'b', 'a', 'b']);
 });
 
@@ -72,23 +72,23 @@ test("another script's export does not forget what a failed one already saved", 
   const { photos, fail, save, again } = setup();
   const saved = new Map<string, string>();
   fail.clip = 'b';
-  await assert.rejects(saveClips(clips('a', 'b'), saved, save, again));
+  await assert.rejects(saveVideos(clips('a', 'b'), saved, save, again));
   fail.clip = '';
-  await saveClips(clips('c'), saved, save, again);
-  await saveClips(clips('a', 'b'), saved, save, again);
+  await saveVideos(clips('c'), saved, save, again);
+  await saveVideos(clips('a', 'b'), saved, save, again);
   assert.deepEqual(photos, ['a', 'c', 'b']);
 });
 
 test('a take trimmed again after a failed try is saved again', async () => {
   const { photos, fail, save, again } = setup();
   const saved = new Map<string, string>();
-  const cut = (end: number): Take => ({ clip: 'a', trim: { start: 1, end } });
+  const cut = (end: number): Video => [{ clip: 'a', trim: { start: 1, end } }];
   fail.clip = 'b';
-  await assert.rejects(saveClips([cut(4), { clip: 'b' }], saved, save, again));
+  await assert.rejects(saveVideos([cut(4), [{ clip: 'b' }]], saved, save, again));
   assert.equal(someSaved([cut(4)], saved), true);
   assert.equal(someSaved([cut(3)], saved), false);
   fail.clip = '';
-  await saveClips([cut(3), { clip: 'b' }], saved, save, again);
+  await saveVideos([cut(3), [{ clip: 'b' }]], saved, save, again);
   assert.deepEqual(photos, ['a', 'a', 'b']);
 });
 
@@ -96,11 +96,11 @@ test('a finished export forgets a take saved whole before it was trimmed', async
   const { photos, fail, save, again } = setup();
   const saved = new Map<string, string>();
   fail.clip = 'b';
-  await assert.rejects(saveClips(clips('a', 'b'), saved, save, again));
+  await assert.rejects(saveVideos(clips('a', 'b'), saved, save, again));
   fail.clip = '';
-  await saveClips([{ clip: 'a', trim: { start: 1, end: 4 } }, { clip: 'b' }], saved, save, again);
+  await saveVideos([[{ clip: 'a', trim: { start: 1, end: 4 } }], [{ clip: 'b' }]], saved, save, again);
   assert.equal(saved.size, 0);
-  await saveClips(clips('a', 'b'), saved, save, again); // the trim undone
+  await saveVideos(clips('a', 'b'), saved, save, again); // the trim undone
   assert.deepEqual(photos, ['a', 'a', 'b', 'a', 'b']);
 });
 
@@ -113,19 +113,19 @@ test('trimmed takes count and save only the kept part', () => {
 
 test('the panel after a save names what was saved, with its length when known', () => {
   const scenes = [take(1, 5), take(2, 6)];
-  assert.deepEqual(savedRow(scenes, 1, 'full'), { title: 'Full video', detail: 'All 2 scenes as one video, 0:11' });
-  assert.deepEqual(savedRow(scenes, 1, 'scene'), { title: 'This scene only', detail: 'Scene 2, 0:06' });
-  assert.deepEqual(savedRow(scenes, 1, 'clips'), { title: 'Separate clips', detail: '2 clips, one per scene, 0:11' });
-  assert.equal(savedRow([take(1)], 0, 'full').detail, '1 scene');
+  assert.deepEqual(savedRow(exportRows(scenes, 1), 'full'), { title: 'Full video', detail: 'All 2 scenes as one video, 0:11' });
+  assert.deepEqual(savedRow(exportRows(scenes, 1), 'scene'), { title: 'This scene only', detail: 'Scene 2, 0:06' });
+  assert.deepEqual(savedRow(exportRows(scenes, 1), 'clips'), { title: 'Separate clips', detail: '2 clips, one per scene, 0:11' });
+  assert.equal(savedRow(exportRows([take(1)], 0), 'full').detail, '1 scene');
 });
 
 test('a second try shares every clip in order, also the ones it did not save again', async () => {
   const { photos, fail, save } = setup();
   const saved = new Map<string, string>();
   fail.clip = 'c';
-  await assert.rejects(saveClips(clips('a', 'b', 'c'), saved, save, async (_, was) => was));
+  await assert.rejects(saveVideos(clips('a', 'b', 'c'), saved, save, async (_, was) => was));
   fail.clip = '';
-  const uris = await saveClips(clips('a', 'b', 'c'), saved, save, async ({ clip }, was) => (clip === 'b' ? 'cut again' : was));
+  const uris = await saveVideos(clips('a', 'b', 'c'), saved, save, async ([{ clip }], was) => (clip === 'b' ? 'cut again' : was));
   assert.deepEqual(uris, ['photos/a', 'cut again', 'photos/c']);
   assert.deepEqual(photos, ['a', 'b', 'c']);
 });
@@ -136,13 +136,31 @@ test('a finish goes with each take, and a new finish or new words save it again 
   assert.deepEqual(takesOf(scenes, 'x'), [{ clip: '1.mp4', trim: undefined, finish: 'x', text: 'line 1' }]);
   const saved = new Map<string, string>();
   const keep = async (t: Take) => {
-    await saveClips([t, { clip: 'bad' }], saved, async ({ clip }) => (clip === 'bad' ? Promise.reject(new Error('full')) : 'photo'), async () => 'again').catch(() => {});
+    await saveVideos([[t], [{ clip: 'bad' }]], saved, async ([{ clip }]) => (clip === 'bad' ? Promise.reject(new Error('full')) : 'photo'), async () => 'again').catch(() => {});
     return [...saved.keys()].length;
   };
   assert.equal(await keep(takesOf(scenes, 'x')[0]), 1);
   assert.equal(await keep(takesOf(scenes, 'x')[0]), 1);
   assert.equal(await keep(takesOf(scenes, 'y')[0]), 2);
   assert.equal(await keep({ ...takesOf(scenes, 'y')[0], text: 'other' }), 3);
-  await saveClips(takesOf(scenes, 'y'), saved, async () => 'photo', async () => 'again');
+  await saveVideos([takesOf(scenes, 'y')], saved, async () => 'photo', async () => 'again');
   assert.equal(saved.size, 0);
+});
+
+test('several videos that share takes: a second try makes only the missing one, and single takes come once each', async () => {
+  const { photos, save, again } = setup();
+  const versions = [[take(1), take(3)], [take(2), take(3)]];
+  assert.deepEqual(singleTakes(versions).map((t) => t.clip), ['1.mp4', '2.mp4', '3.mp4']);
+  const videos = versions.map((v) => takesOf(v));
+  const saved = new Map<string, string>();
+  await assert.rejects(saveVideos(videos, saved, async (v, i) => (i === 1 ? Promise.reject(new Error('full')) : save(v)), again));
+  assert.equal(someSaved(videos, saved), true);
+  assert.deepEqual(await saveVideos(videos, saved, save, again), ['photos/1.mp4', 'photos/2.mp4']);
+  assert.deepEqual(photos, ['1.mp4', '2.mp4']);
+  assert.equal(saved.size, 0);
+});
+
+test('a row can say itself what was saved', () => {
+  const said = { title: '2 videos', detail: 'x' };
+  assert.equal(savedRow([{ kind: 'full', title: 'a', detail: 'b', saved: said }], 'full'), said);
 });

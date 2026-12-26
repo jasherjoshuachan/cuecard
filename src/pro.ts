@@ -1,6 +1,8 @@
 import type { VideoPlayer } from 'expo-video';
 import type { ComponentType } from 'react';
+import type { ExportRow } from './exporter';
 import type { Rect } from './frame';
+import type { Scene } from './project';
 
 /** One take to save. */
 export type FinishTake = { uri: string; text: string; start?: number; end?: number };
@@ -14,6 +16,29 @@ export type FinishPanelProps = {
   onDone: () => void;
   /** Its size on screen, so the video can be placed beside it. */
   onSize: (size: { width: number; height: number }) => void;
+};
+
+export type VersionsBarProps = {
+  scene: Scene;
+  width: number;
+  disabled: boolean;
+  onChange: (scene: Scene) => void;
+  /** Opens an empty card to type in; `save` turns the words into the changed scene. */
+  onWrite: (save: (text: string) => Scene) => void;
+};
+
+/** What the add-on does with other versions of a scene (`others` in src/project.ts). */
+export type Versions = {
+  /** Under the cue card. */
+  Bar: ComponentType<VersionsBarProps>;
+  /** The scene without its open version. */
+  remove: (scene: Scene) => Scene;
+  /** What to record after this scene's open version, before the next scene, and its name. */
+  next: (scene: Scene) => { scene: Scene; label: string } | undefined;
+  /** The scenes of each full video. At least one. */
+  videos: (scenes: Scene[]) => Scene[][];
+  /** The save sheet's own rows and note, or undefined for the usual ones. */
+  sheet: (scenes: Scene[], current: number) => { rows: ExportRow[]; note?: string } | undefined;
 };
 
 /**
@@ -34,6 +59,7 @@ export type Pro = {
   Panel: ComponentType<FinishPanelProps>;
   /** Drawn over the take while it plays. */
   Overlay: ComponentType<FinishOverlayProps>;
+  versions?: Versions;
 };
 
 function load(): Pro | null {

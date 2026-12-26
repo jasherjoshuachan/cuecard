@@ -47,14 +47,14 @@ import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
-import { type ExportKind, saveClips, savedRow, someSaved, type Take, takesOf } from './src/exporter';
+import { type ExportKind, exportRows, leftOutNote, savedRow, saveVideos, singleTakes, someSaved, type Take, takesOf, type Video } from './src/exporter';
 import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
 import { cameraLayout, finishFrame, HEADER, surroundWidth, trimFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { pro } from './src/pro';
-import { editScene, sameWords } from './src/project';
+import { clipsIn, editScene, sameWords, type Scene } from './src/project';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
 import { startedInTime } from './src/startLimit';
@@ -207,6 +207,12 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
   // The words of the current scene are being changed in the card.
   const [editingScene, setEditingScene] = useState(false);
+  // The card is empty, for a new version of the scene (src/pro.ts): turns the typed words into the changed scene.
+  const [writing, setWriting] = useState<((text: string) => Scene) | null>(null);
+  const closeCard = () => {
+    setEditingScene(false);
+    setWriting(null);
+  };
   const [recording, setRecordingState] = useState(false);
   // The same, readable from callbacks that captured an older render (alert buttons, the countdown).
   const isRecording = useRef(false);
@@ -530,6 +536,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     setLib((l) => ({ ...l, waiting: undefined }));
   };
 
+  const replaceScene = (index: number, scene: Scene) => scenes.map((s, i) => (i === index ? scene : s));
+
   /** Saves the take, replacing any earlier one, and moves on to the next scene. */
   const keep = () => {
     if (!pending) return;
@@ -543,11 +551,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       return;
     }
     saver.discard(s.clip); // deleted only once the new take is saved in its place
-    const next = scenes.map((sc, i) => (i === pending.scene ? { ...sc, clip: name, takes: sc.takes + 1, duration: pending.duration, trim: pending.trim } : sc));
+    const kept = { ...s, clip: name, takes: s.takes + 1, duration: pending.duration, trim: pending.trim };
+    const version = pro?.versions?.next(kept)?.scene;
+    const next = replaceScene(pending.scene, version ?? kept);
     clearPending();
-    update({ scenes: next, current: Math.min(pending.scene + 1, scenes.length - 1) });
+    update({ scenes: next, current: version ? pending.scene : Math.min(pending.scene + 1, scenes.length - 1) });
     setSaved(
-      next.every((sc) => sc.clip) && pending.scene === scenes.length - 1
+      recordedCount(next) === next.length && pending.scene === scenes.length - 1
         ? `All ${scenes.length} scenes saved · tap ⤓ to export`
         : `Scene ${pending.scene + 1} saved`,
     );
@@ -606,12 +616,17 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const askingTake = useRef(false);
   /** Saves the words typed in the card. A take of the old words is kept or removed, as the user says. */
   const saveSceneWords = (text: string) => {
+    if (writing) {
+      update({ scenes: replaceScene(current, writing(text)) });
+      closeCard();
+      return;
+    }
     const { text: before, clip } = scenes[current];
     const apply = (keepIt: boolean) => {
       askingTake.current = false;
       if (!keepIt) saver.discard(clip);
       if (text !== before || !keepIt) update({ scenes: editScene(scenes, current, text, keepIt) });
-      setEditingScene(false);
+      closeCard();
     };
     if (!clip || sameWords(text, before)) return apply(true);
     if (askingTake.current) return;
@@ -633,6 +648,21 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     );
   };
 
+  /** Deletes the open version of a scene that has others. */
+  const deleteVersion = () => {
+    const scene = scenes[current];
+    const apply = () => {
+      saver.discard(scene.clip);
+      update({ scenes: replaceScene(current, pro!.versions!.remove(scene)) });
+      closeCard();
+    };
+    if (!scene.clip) return apply();
+    Alert.alert('Delete these words and their take?', 'This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: apply },
+    ]);
+  };
+
   const openScript = (id: string) => setLib((l) => ({ ...l, active: id }));
   // iOS can drop a modal that opens while another is still sliding away, so wait for the first to go.
   const afterSheetCloses = (fn: () => void) => setTimeout(fn, Platform.OS === 'ios' ? 450 : 0);
@@ -643,8 +673,10 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     setLib(next);
   };
 
-  // Clips a failed export already put in Photos, so trying again does not add them twice.
-  const exported = useRef(new Map<string, string>());
+  // Videos and clips a failed export already put in Photos, so trying again does not add them twice.
+  const exported = useRef({ full: new Map<string, string>(), scene: new Map<string, string>(), clips: new Map<string, string>() });
+  const videos = pro?.versions?.videos(scenes) ?? [scenes];
+  const saveSheet = pro?.versions?.sheet(scenes, current) ?? { rows: exportRows(scenes, current), note: leftOutNote(scenes) };
   // Joined videos left behind when the app was closed during an export.
   useEffect(clearExports, []);
   // When the panel's share menu was last opened, or 0 when it wasn't.
@@ -652,7 +684,12 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const runExport = async (kind: ExportKind) => {
     // Only a choice that changes the videos: without one, or without the add-on, takes are saved as they are.
     const finish = pro?.changes(settings.finish) ? (settings.finish ?? '') : undefined;
-    const takes = takesOf(scenes, finish);
+    const toSave: Video[] =
+      kind === 'full'
+        ? videos.map((v) => takesOf(v, finish))
+        : (kind === 'scene' ? takesOf([scenes[current]], finish) : singleTakes(videos, finish)).map((take) => [take]);
+    if (!toSave[0]?.length) return;
+    const already = exported.current[kind];
     // Android 9 and older only let an app pass on a gallery video it may read itself; everywhere else adding is enough.
     const addOnly = !(Platform.OS === 'android' && Platform.Version < 29);
     const perm = await requestPermissionsAsync(addOnly);
@@ -682,34 +719,31 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       const { id } = await Asset.create(file);
       return Platform.OS === 'android' ? id : file;
     };
-    const save = async (take: Take) => toPhotos(await fileOf(take));
+    // One take is already the whole video: nothing to join.
+    const make = (video: Video) => (video.length === 1 ? fileOf(video[0]) : join(video));
     try {
-      let uris: string[];
-      if (kind === 'full') {
-        setBusy('Making the full video…');
-        // One take is already the whole video: nothing to join.
-        uris = [takes.length === 1 ? await save(takes[0]) : await toPhotos(await join(takes))];
-      } else if (kind === 'scene') {
-        const [take] = takesOf([scenes[current]], finish);
-        if (!take) return;
-        setBusy(`Saving scene ${current + 1}…`);
-        uris = [await save(take)];
-      } else {
-        setBusy('Saving clips…');
-        // The failed try's cut files are gone, so on iPhone a take it saved is made or copied again to share.
-        uris = await saveClips(takes, exported.current, save, async (take, was) => (Platform.OS === 'android' ? was : fileOf(take)));
-      }
+      if (kind !== 'full') setBusy(kind === 'scene' ? `Saving scene ${current + 1}…` : 'Saving clips…');
+      const uris = await saveVideos(
+        toSave,
+        already,
+        async (video, i) => {
+          if (kind === 'full') setBusy(toSave.length === 1 ? 'Making the full video…' : `Making video ${i + 1} of ${toSave.length}…`);
+          return toPhotos(await make(video));
+        },
+        // The failed try's files are gone, so on iPhone a video it saved is made or copied again to share.
+        async (video, was) => (Platform.OS === 'android' ? was : make(video)),
+      );
       if (Platform.OS === 'android') clearExports();
       setBusy(null);
       menuOpened.current = 0;
-      setSavedExport({ ...savedRow(scenes, current, kind), uris });
+      setSavedExport({ ...savedRow(saveSheet.rows, kind), uris });
       setSavedOpen(true);
     } catch (e) {
       clearExports();
       setBusy(null);
-      const some = kind === 'clips' && someSaved(takes, exported.current);
+      const some = someSaved(toSave, already);
       const left = some
-        ? 'Some clips are already in Photos. Try again to save the rest.'
+        ? `Some ${kind === 'clips' ? 'clips' : 'videos'} are already in Photos. Try again to save the rest.`
         : 'Your takes are still here. Try again.';
       Alert.alert('Export failed', `${(e as Error).message}\n\n${left}`);
     }
@@ -753,10 +787,12 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   /** Opens the add-on's panel under the open scene's take, or the first one there is. */
   const openFinish = () => {
     if (exporting.current || !exportSheet) return;
-    const at = scenes[current].clip ? current : scenes.findIndex((s) => s.clip);
-    const clip = scenes[at]?.clip;
+    const inVideo = videos[0];
+    const here = !!scenes[current].clip;
+    const at = here ? current : inVideo.findIndex((s) => s.clip);
+    const clip = (here ? scenes : inVideo)[at]?.clip;
     if (!clip) return;
-    if (at !== current) update({ current: at });
+    if (!here) update({ current: at, ...(clip !== scenes[at].clip && { scenes: replaceScene(at, inVideo[at]) }) });
     setFinishing(true);
     setWatching(clip);
     setExportSheet(false);
@@ -835,17 +871,21 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const hasScenes = scenes.length > 0;
   const finishTake = finishing && watching && scenes[current] ? { uri: clipUri(watching), text: scenes[current].text, ...scenes[current].trim } : null;
   const Overlay = pro?.Overlay;
+  // On the first scene, and wherever a scene with other versions went when the script was edited.
+  const VersionsBar = hasScenes && !playUri && !editingScene && (current === 0 || scenes[current].others) ? pro?.versions?.Bar : undefined;
+  const cardLocked = () => starting.current || isRecording.current || askingStorage.current;
   const playFrame = trimming ? trimFrame(layout) : finishTake ? finishFrame(layout, W, H, safe, panel) : frame;
   // The add-on may need the part of the picture under the face.
   const floor = pro?.floor(settings.finish, landscape);
   const bandBottom = floor === undefined ? clearBottom : Math.min(clearBottom, frame.y + floor * frame.height);
-  const anyRecorded = scenes.some((s) => s.clip);
+  const anyRecorded = videos.some((v) => v.some((s) => s.clip));
   const locked = editingScene || savedOpen || arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
+  const nextVersion = pending && pro?.versions?.next({ ...scenes[pending.scene], clip: pending.path });
   const readSec = readingSeconds(scenes[current]?.text ?? '');
   const takeSec = currentClip ? takeSeconds(scenes[current]) : undefined;
   const dotStates = scenes.map((s, i) =>
-    pending?.scene === i ? ('pending' as const) : s.clip ? ('recorded' as const) : ('empty' as const),
+    pending?.scene === i ? ('pending' as const) : clipsIn(s).length ? ('recorded' as const) : ('empty' as const),
   );
   const inside = frame.width - space(between ? 3 : 4);
   const cardWidth = Math.min(inside, landscape ? frame.width * 0.6 : 560);
@@ -991,28 +1031,29 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         {playUri ? null : hasScenes && editingScene ? (
           <SceneEditor
             scene={current}
-            initial={scenes[current].text}
+            initial={writing ? '' : scenes[current].text}
             size={script?.textSize ?? scriptSize.default}
             width={cardWidth}
             floor={clearBottom}
-            onCancel={() => setEditingScene(false)}
+            onCancel={closeCard}
             onSave={saveSceneWords}
+            onDelete={pro?.versions && !writing && scenes[current].others ? deleteVersion : undefined}
           />
         ) : hasScenes ? (
           <ScriptCard
-            // A new card per scene, so each one opens at its first line, not where the last one was scrolled to.
-            key={`${script?.id}-${current}`}
+            // A new card per scene and version, so each one opens at its first line, not where the last one was scrolled to.
+            key={`${script?.id}-${current}-${scenes[current].at ?? 0}`}
             index={current}
             total={scenes.length}
             text={scenes[current].text}
             size={script?.textSize ?? scriptSize.default}
             mirror={settings.mirrorText}
             width={cardWidth}
-            // A landscape phone is short: a full card plus the notice would run into the controls.
-            lines={landscape && showMicNotice ? 2 : 4}
+            // A landscape phone is short: a full card with something under it would run into the controls.
+            lines={landscape ? [4, 2, 1][+showMicNotice + +!!VersionsBar] : 4}
             atLeast={landscape ? 1 : 3}
             // A tap in the same moment as the record button must not cover a take that is starting.
-            onEdit={() => !starting.current && !isRecording.current && !askingStorage.current && setEditingScene(true)}
+            onEdit={() => !cardLocked() && setEditingScene(true)}
             disabled={locked}
           />
         ) : (
@@ -1024,6 +1065,20 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             <Text style={styles.emptyTitle}>Paste script</Text>
             <Text style={styles.emptyText}>Start each scene with “Scene 1”, “Scene 2”…</Text>
           </Pressable>
+        )}
+        {VersionsBar && (
+          <VersionsBar
+            scene={scenes[current]}
+            width={cardWidth}
+            disabled={locked}
+            // Like the card: not in the moment a take is starting.
+            onChange={(scene) => !cardLocked() && update({ scenes: replaceScene(current, scene) })}
+            onWrite={(save) => {
+              if (cardLocked()) return;
+              setWriting(() => save);
+              setEditingScene(true);
+            }}
+          />
         )}
         {showMicNotice && <MicNotice width={cardWidth} />}
       </View>
@@ -1070,7 +1125,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           )}
         </View>
         {hasScenes && (
-          <SceneDots states={dotStates} kept={scenes.map((s) => !!s.clip)} current={current} width={dotsWidth} disabled={locked} onPick={(i) => update({ current: i })} />
+          <SceneDots states={dotStates} kept={scenes.map((s) => clipsIn(s).length > 0)} current={current} width={dotsWidth} disabled={locked} onPick={(i) => update({ current: i })} />
         )}
         {pending ? (
           <View style={[styles.reviewRow, { marginTop: buttonGap }]}>
@@ -1078,7 +1133,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             <Pill beside={between} label="Trim" a11y="Trim this take" onPress={() => setTrimming(true)} />
             <Pill
               beside={between}
-              label={pending.scene < scenes.length - 1 ? `Keep · Scene ${pending.scene + 2} ›` : 'Keep'}
+              label={nextVersion ? `Keep · ${nextVersion.label} ›` : pending.scene < scenes.length - 1 ? `Keep · Scene ${pending.scene + 2} ›` : 'Keep'}
               a11y="Save this take"
               active
               onPress={keep}
@@ -1177,8 +1232,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       />
       <ExportSheet
         visible={exportSheet}
-        scenes={scenes}
-        current={current}
+        rows={saveSheet.rows}
+        note={saveSheet.note}
         landscape={landscape}
         onClose={() => setExportSheet(false)}
         onPick={pickExport}

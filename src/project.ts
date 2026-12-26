@@ -2,7 +2,26 @@ import type { Trim } from './trim';
 
 /** `clip` is a file name inside the clips folder, never a full path: iOS can move the app folder. */
 /** `duration` is the kept take's full length in seconds, from the recording timer; `trim` is the part to use. */
-export type Scene = { text: string; clip?: string; takes: number; duration?: number; trim?: Trim };
+type Version = { text: string; clip?: string; takes: number; duration?: number; trim?: Trim };
+
+/**
+ * `others` are versions of the scene the add-on (src/pro.ts) set aside, and `at` is where the open one, held in the
+ * scene itself, belongs among them. Cuecard only looks after them: their takes last as long as the scene does.
+ */
+export type Scene = Version & { others?: Version[]; at?: number };
+
+const others = ({ others: o, at }: Scene) => (o ? { others: o, at } : {});
+
+/** Every take a scene holds, also those of its other versions. */
+export const clipsIn = (scene: Pick<Scene, 'clip' | 'others'>): string[] =>
+  [scene, ...(scene.others ?? [])].flatMap(({ clip }) => (clip ? [clip] : []));
+
+/** Changes a scene and its other versions the same way. */
+export const mapVersions = (scene: Scene, change: (v: Version) => Version): Scene => ({
+  ...scene,
+  ...change(scene),
+  ...(scene.others && { others: scene.others.map(change) }),
+});
 
 /** Older saves stored a full path; keep only the file name. */
 export const clipName = (stored: string) => stored.split('/').pop() ?? stored;
@@ -13,7 +32,7 @@ export const clipName = (stored: string) => stored.split('/').pop() ?? stored;
  */
 function pairInOrder(old: Scene[], texts: string[]): number[] {
   const unit = old.length + 1;
-  const worth = (i: number, j: number) => unit * unit + (old[i].clip ? unit : 0) + (i === j ? 1 : 0);
+  const worth = (i: number, j: number) => unit * unit + (clipsIn(old[i]).length ? unit : 0) + (i === j ? 1 : 0);
   // best[i][j]: the best total for old scenes from i on and new texts from j on.
   const best = Array.from({ length: old.length + 1 }, () => new Array<number>(texts.length + 1).fill(0));
   const paired = (i: number, j: number) => (old[i].text === texts[j] ? worth(i, j) + best[i + 1][j + 1] : 0);
@@ -37,26 +56,43 @@ function pairInOrder(old: Scene[], texts: string[]): number[] {
  * Applies a newly pasted script. A take follows its scene's words: a scene with the same text keeps its
  * take even when scenes are added, removed or moved around it. Unchanged scenes are matched in order, so
  * lines that repeat keep their own takes; a scene that moved then gets the first unused one with its words.
+ * A scene whose words changed in place keeps its other versions, and opens the one that has the new words.
  * Returns the new scenes and the takes that would be dropped (changed or removed scenes).
  */
 export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dropped: string[] } {
   const from = pairInOrder(old, texts);
   const used = new Set(from);
-  const scenes = texts.map((text, i) => {
+  const scenes = texts.map((text, i): Scene | null => {
     const at = from[i] >= 0 ? from[i] : old.findIndex((s, j) => s.text === text && !used.has(j));
-    if (at < 0) return { text, takes: 0 };
+    if (at < 0) return null;
     used.add(at);
     return { ...old[at] };
-  });
-  const kept = new Set(scenes.map((s) => s.clip).filter(Boolean));
-  const dropped = old.map((s) => s.clip).filter((c): c is string => !!c && !kept.has(c));
+  }).map((scene, i) => scene ?? (old[i]?.others && !used.has(i) ? reword(old[i], texts[i]) : { text: texts[i], takes: 0 }));
+  const kept = new Set(scenes.flatMap(clipsIn));
+  const dropped = old.flatMap(clipsIn).filter((c) => !kept.has(c));
   return { scenes, dropped };
 }
+
+/** A scene with other versions, given new words: opens the version that has them, or puts them in the open one. */
+function reword(scene: Scene, text: string): Scene {
+  const all = versionsOf(scene);
+  const at = all.findIndex((v) => v.text === text);
+  return at < 0 ? { text, takes: 0, ...others(scene) } : openVersion(all, at);
+}
+
+/** All versions of a scene in order, the open one in its place. */
+export function versionsOf({ others: o = [], at = 0, ...open }: Scene): Version[] {
+  return [...o.slice(0, at), open, ...o.slice(at)];
+}
+
+/** The scene with one of its versions open. One version alone is a plain scene. */
+export const openVersion = (all: Version[], at: number): Scene =>
+  all.length < 2 ? { ...all[0] } : { ...all[at], others: all.filter((_, i) => i !== at), at };
 
 /** True when two texts differ only in spaces or line breaks, so a take of one still fits the other. */
 export const sameWords = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 
 /** Changes one scene's words and nothing else. Without `keepTake` the scene is unrecorded again. */
 export function editScene(scenes: Scene[], index: number, text: string, keepTake: boolean): Scene[] {
-  return scenes.map((s, i) => (i !== index ? s : keepTake ? { ...s, text } : { text, takes: 0 }));
+  return scenes.map((s, i) => (i !== index ? s : keepTake ? { ...s, text } : { text, takes: 0, ...others(s) }));
 }

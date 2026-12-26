@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { readAtomic, saveAtomic } from './atomicSave';
 import { fromLegacy, type LegacyProject, type Library, newId, normalize, restoreWaiting } from './library';
-import { clipName } from './project';
+import { clipName, mapVersions } from './project';
 import type { GuideId } from './safeZones';
 import { scriptSize } from './theme';
 import { uiTest, uiTestKeep } from './testMode';
@@ -82,11 +82,13 @@ export function loadLibrary(): Scripts {
     lib.settings = { ...DEFAULT_SETTINGS, ...lib.settings };
     lib.scripts = lib.scripts.map((sc) => ({
       ...sc,
-      scenes: sc.scenes.map((s) => {
-        if (!s.clip) return s;
-        const name = clipName(s.clip);
-        return new File(clipsDir, name).exists ? { ...s, clip: name } : { ...s, clip: undefined };
-      }),
+      scenes: sc.scenes.map((scene) =>
+        mapVersions(scene, (s) => {
+          if (!s.clip) return s;
+          const name = clipName(s.clip);
+          return new File(clipsDir, name).exists ? { ...s, clip: name } : { ...s, clip: undefined };
+        }),
+      ),
     }));
     return restoreWaiting(normalize(lib), (name) => new File(clipsDir, clipName(name)).exists);
   } catch (e) {

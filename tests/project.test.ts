@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clipName, editScene, planScript, sameWords } from '../src/project.ts';
+import { clipName, clipsIn, editScene, openVersion, planScript, sameWords, versionsOf } from '../src/project.ts';
 
 const old = [
   { text: 'One', clip: 'a.mp4', takes: 1 },
@@ -91,4 +91,35 @@ test('editing a scene to the same words as another does not swap their takes', (
 test('only spacing changed means the same words', () => {
   assert.equal(sameWords('One two', ' One\ntwo '), true);
   assert.equal(sameWords('One two', 'One, two'), false);
+});
+
+const take = (text: string, clip?: string) => ({ text, takes: clip ? 1 : 0, ...(clip && { clip }) });
+const three = [take('A', 'a.mp4'), take('B'), take('C', 'c.mp4')];
+
+test('any version of a scene can be opened and they stay in order; one alone is a plain scene', () => {
+  for (const at of [0, 1, 2]) {
+    const scene = openVersion(three, at);
+    assert.equal(scene.text, three[at].text);
+    assert.deepEqual(versionsOf(scene), three);
+    assert.deepEqual(clipsIn(scene).sort(), ['a.mp4', 'c.mp4']);
+  }
+  assert.deepEqual(openVersion([three[0]], 0), three[0]);
+});
+
+test('new words for a scene leave the takes of its other versions alone', () => {
+  const old = [openVersion(three, 0), take('Two', 'two.mp4')];
+  const edited = editScene(old, 0, 'A2', false);
+  assert.deepEqual(versionsOf(edited[0]), [take('A2'), three[1], three[2]]);
+  const pasted = planScript(old, ['A2', 'Two']);
+  assert.deepEqual(versionsOf(pasted.scenes[0]), [take('A2'), three[1], three[2]]);
+  assert.deepEqual(pasted.dropped, ['a.mp4']);
+});
+
+test('pasting the words of another version opens it, and removing the scene drops every take', () => {
+  const old = [openVersion(three, 0), take('Two', 'two.mp4')];
+  const back = planScript(old, ['C', 'Two']);
+  assert.deepEqual([back.scenes[0].clip, back.dropped], ['c.mp4', []]);
+  assert.deepEqual(versionsOf(back.scenes[0]), three);
+  assert.deepEqual(planScript(old, ['Two']).dropped, ['a.mp4', 'c.mp4']);
+  assert.deepEqual(planScript(old, ['New', 'A', 'Two']).dropped, []);
 });

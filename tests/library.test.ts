@@ -143,3 +143,10 @@ test('a take still waiting for Keep or Retake reopens on its own scene', () => {
   forgets({ ...lib, waiting: { ...waiting, scene: 9 } });
   forgets({ ...lib, waiting: { ...waiting, clip: 'old.mp4' } }); // already kept
 });
+
+test('other versions of a scene: a copy takes only their words, a deleted script drops all their takes', () => {
+  const scenes = [{ text: 'x', takes: 1, clip: 'x.mp4', others: [{ text: 'y', takes: 2, clip: 'y.mp4', duration: 3 }], at: 1 }];
+  const lib = { active: 'a', scripts: [script('a', 1, { scenes })], settings: {} };
+  assert.deepEqual(duplicateScript(lib, 'a', 'b', 2).scripts[1].scenes, [{ text: 'x', takes: 0, others: [{ text: 'y', takes: 0 }], at: 1 }]);
+  assert.deepEqual(removeScript(lib, 'a').dropped, ['x.mp4', 'y.mp4']);
+});

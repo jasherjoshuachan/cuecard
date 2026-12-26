@@ -1,5 +1,5 @@
 // Saved scripts. Pure logic, kept free of expo imports so it can be unit tested.
-import type { Scene } from './project';
+import { clipsIn, mapVersions, type Scene } from './project.ts';
 import { type Look, validLook } from './look.ts'; // with .ts, so Node can run the tests
 import type { Trim } from './trim';
 
@@ -41,7 +41,7 @@ export function duplicateScript<S>(lib: Library<S>, id: string, copyId: string, 
   const copy: Script = {
     id: copyId,
     title: `${titleFor(src)} (copy)`,
-    scenes: src.scenes.map((s) => ({ text: s.text, takes: 0 })),
+    scenes: src.scenes.map(({ text, others, at }) => mapVersions({ text, takes: 0, ...(others && { others, at }) }, (v) => ({ text: v.text, takes: 0 }))),
     current: 0,
     textSize: src.textSize,
     updated: now,
@@ -104,7 +104,7 @@ export function removeScript<S>(lib: Library<S>, id: string): { lib: Library<S>;
   const gone = lib.scripts.find((s) => s.id === id);
   const scripts = lib.scripts.filter((s) => s.id !== id);
   const active = lib.active === id ? (newest(scripts)?.id ?? '') : lib.active;
-  const dropped = gone ? gone.scenes.map((s) => s.clip).filter((c): c is string => !!c) : [];
+  const dropped = gone ? gone.scenes.flatMap(clipsIn) : [];
   return { lib: { ...lib, scripts, active }, dropped };
 }
 
