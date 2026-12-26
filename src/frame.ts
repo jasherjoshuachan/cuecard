@@ -90,8 +90,8 @@ export function trimFrame({ frame, between }: CameraLayout): Rect {
 }
 
 /**
- * The video beside the add-on's panel (src/pro.ts): above it, or left of it with the phone on its side. `panel` is
- * the panel's size, safe area included.
+ * The video beside the add-on's panel (src/pro.ts), under the header: above the panel, or left of it with the phone
+ * on its side, where it gets all the room, for a take of either shape. `panel` is the panel's size, safe area included.
  */
 export function finishFrame(
   { frame, between }: CameraLayout,
@@ -100,19 +100,13 @@ export function finishFrame(
   safe: { top: number; bottom: number; left: number },
   panel: { width: number; height: number },
 ): Rect {
-  const landscape = screenW > screenH;
-  const area = landscape
-    ? { x: safe.left + PANEL_GAP, y: safe.top + PANEL_GAP, right: screenW - panel.width - PANEL_GAP, bottom: screenH - safe.bottom - PANEL_GAP }
-    : { x: 0, y: between ? frame.y : safe.top + HEADER + HEADER_GAP, right: screenW, bottom: screenH - panel.height - PANEL_GAP };
-  const aspect = landscape ? 16 / 9 : 9 / 16;
-  const width = Math.max(0, Math.min(frame.width, area.right - area.x, (area.bottom - area.y) * aspect));
-  const height = width / aspect;
-  return {
-    x: area.x + (area.right - area.x - width) / 2,
-    y: landscape ? area.y + (area.bottom - area.y - height) / 2 : area.y,
-    width,
-    height,
-  };
+  const y = between ? frame.y : safe.top + HEADER + HEADER_GAP;
+  if (screenW > screenH) {
+    const x = safe.left + PANEL_GAP;
+    return { x, y, width: Math.max(0, screenW - panel.width - PANEL_GAP - x), height: Math.max(0, screenH - safe.bottom - PANEL_GAP - y) };
+  }
+  const width = Math.max(0, Math.min(frame.width, (screenH - panel.height - PANEL_GAP - y) * (9 / 16)));
+  return { x: (screenW - width) / 2, y, width, height: width * (16 / 9) };
 }
 
 function chipWidth(screenW: number, edge: number): number {
