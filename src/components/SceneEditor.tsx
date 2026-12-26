@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { typingLayout } from '../cardLines';
+import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SCRIPT_GROWTH, typingLayout } from '../cardLines';
 import { cleanScene } from '../script';
 import { colors, radius, space, touch, type } from '../theme';
 
@@ -41,12 +41,14 @@ export function SceneEditor({ scene, initial, size, width, floor, onCancel, onSa
   }, []);
 
   const lineHeight = Math.round(size * 1.3);
-  const { beside, lines } = typingLayout(Math.min(keyboardTop, floor) - top, lineHeight);
+  const drawn = lineHeight * Math.min(SCRIPT_GROWTH, Math.max(1, useWindowDimensions().fontScale));
+  const { beside, lines } = typingLayout(Math.min(keyboardTop, floor) - top, drawn);
   const words = cleanScene(text);
   return (
     <View style={[styles.card, beside && styles.cardBeside, { width }]} onLayout={(e) => setTop(e.nativeEvent.layout.y)}>
       <TextInput
-        style={[styles.input, { fontSize: size, lineHeight, maxHeight: lineHeight * lines }, beside && styles.inputBeside]}
+        style={[styles.input, { fontSize: size, lineHeight, maxHeight: drawn * lines }, beside && styles.inputBeside]}
+        maxFontSizeMultiplier={SCRIPT_GROWTH}
         value={text}
         onChangeText={setText}
         multiline
