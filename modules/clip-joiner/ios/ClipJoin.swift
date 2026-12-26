@@ -82,7 +82,9 @@ public enum ClipJoin {
         vc.frameDuration = CMTime(value: 1, timescale: fps)
         vc.instructions = [instruction]
         videoComposition = vc
-        preset = AVAssetExportPresetHighestQuality
+        // Apple's H.264 export drops 4K to 30 frames a second. HEVC, which the camera records too, keeps 60.
+        let big = max(render.width, render.height) > 1920
+        preset = big && fps > 30 ? AVAssetExportPresetHEVCHighestQuality : AVAssetExportPresetHighestQuality
       }
 
       let outURL = ClipJoin.fileURL(output)
