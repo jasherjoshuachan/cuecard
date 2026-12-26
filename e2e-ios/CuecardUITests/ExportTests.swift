@@ -17,12 +17,12 @@ final class ExportTests: CuecardTestCase {
       break
     }
     see("Saved to Photos", timeout: 90)
-    see("The full video, 2 scenes.")
-    tap("OK")
+    seeSaved("Full video. All 2 scenes as one video")
+    tap("Done")
     tap("Export to Photos")
     tap("Separate clips. 2 clips, one per scene")
     see("Saved to Photos", timeout: 90)
-    see("2 separate clips.")
-    tap("OK")
+    seeSaved("Separate clips. 2 clips, one per scene")
+    tap("Done")
   }
 }

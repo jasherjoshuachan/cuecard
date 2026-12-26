@@ -80,12 +80,12 @@ final class EightSceneTests: CuecardTestCase {
       break
     }
     see("Saved to Photos", timeout: 240)
-    see("The full video, 8 scenes.")
-    tap("OK")
+    seeSaved("Full video. All 8 scenes as one video")
+    tap("Done")
     tap("Export to Photos")
     tap("Separate clips. 8 clips, one per scene")
     see("Saved to Photos", timeout: 240)
-    see("8 separate clips.")
-    tap("OK")
+    seeSaved("Separate clips. 8 clips, one per scene")
+    tap("Done")
   }
 }

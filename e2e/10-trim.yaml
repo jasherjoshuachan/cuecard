@@ -51,7 +51,8 @@ appId: io.github.jasherjoshuachan.cuecard
 - extendedWaitUntil:
     visible: "Saved to Photos"
     timeout: 240000
-- tapOn: "OK"
+- assertVisible: "This scene only. Scene 1, 0:01"
+- tapOn: "Done"
 # A kept take: the whole take is still there, so the trim can be undone.
 - tapOn: "Watch the saved take of scene 1"
 - tapOn: "Trim this take"

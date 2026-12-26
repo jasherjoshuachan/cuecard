@@ -2,7 +2,7 @@
 
 Effective 26 December 2026. Applies to the Cuecard app for iPhone and Android, made by Jasher Chan.
 
-**Cuecard doesn't collect any data.** Your scripts and videos are stored on your phone. They are never sent to us or to anyone else by the app.
+**Cuecard doesn't collect any data.** Your scripts and videos are stored on your phone. The app never sends them to us, and it only hands a video to another app when you ask it to.
 
 ## What the app uses, and why
 
@@ -11,7 +11,7 @@ Effective 26 December 2026. Applies to the Cuecard app for iPhone and Android, m
 | Camera | Shows the preview and records your scenes |
 | Microphone | Records your voice with each scene. If you say no, scenes record without sound |
 | Photos (iPhone) | Saves the videos you export. Cuecard asks for permission to add only, so it can't see your photo library |
-| Storage (Android 12 and older) | Saves the videos you export. Newer Android versions don't need this permission |
+| Storage (Android 12 and older) | Saves the videos you export and lets you send them to another app. Newer Android versions don't need this permission |
 
 You can change these at any time in your phone's settings.
 
@@ -19,12 +19,16 @@ You can change these at any time in your phone's settings.
 
 Cuecard keeps your scripts, your recorded takes and your settings in its own private folder on your phone. When you export, a copy of the video goes to Photos (iPhone) or your gallery (Android).
 
+## Sending a video to another app
+
+After an export you can tap Send to… and pick an app, such as TikTok or Instagram, in your phone's own share menu. Cuecard then hands the video or clips you just exported to the app you picked, and nothing else. It doesn't do this on its own, and we aren't told that you did it. From there, the other app's privacy policy applies.
+
 ## What the app doesn't do
 
 - No account or sign-in
 - No analytics, tracking or advertising
 - No servers: the app doesn't send your scripts, videos or any usage information over the internet
-- No selling or sharing of data, because we never have any
+- No selling of data or passing it on by us, because we never have any
 
 ## Backups and photo services
 
@@ -38,7 +42,7 @@ Apple's or Google's privacy policy covers those copies.
 
 ## How long it's kept, and how to delete it
 
-Everything stays until you delete it.
+Everything stays until you delete it. One exception: on iPhone, after you use Send to…, Cuecard keeps the video it handed over until your next export or the next time the app starts, so the other app can finish reading it. Then it deletes it.
 
 - **One take:** record the scene again and keep the new take, or change the scene's words and choose Remove take.
 - **A script and its takes:** delete the script in the script list.

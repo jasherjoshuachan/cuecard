@@ -37,6 +37,12 @@ export function exportRows(scenes: Scene[], current: number): ExportRow[] {
   ];
 }
 
+/** What the panel after a save says was saved: the row the user tapped, with its length. */
+export function savedRow(scenes: Scene[], current: number, kind: ExportKind): { title: string; detail: string } {
+  const { title, detail, length } = exportRows(scenes, current).find((r) => r.kind === kind)!;
+  return { title, detail: length ? `${detail}, ${length}` : detail };
+}
+
 /** Which scenes have no take and so are left out, or undefined when every scene has one. */
 export function leftOutNote(scenes: Scene[]): string | undefined {
   const missing = scenes.flatMap((s, i) => (s.clip ? [] : [i + 1]));
@@ -52,18 +58,28 @@ export function leftOutNote(scenes: Scene[]): string | undefined {
 const keyOf = ({ clip, trim }: Take) => (trim ? `${clip} ${trim.start}-${trim.end}` : clip);
 
 /** True when a failed try already put some of these takes in Photos. */
-export const someSaved = (takes: Take[], saved: Set<string>) => takes.some((t) => saved.has(keyOf(t)));
+export const someSaved = (takes: Take[], saved: Map<string, string>) => takes.some((t) => saved.has(keyOf(t)));
 
 /**
- * Saves every take. `saved` lists the ones an earlier, failed try already put in Photos, so trying again adds
- * no copies. A finished export takes its own takes off it: exporting again on purpose saves everything again.
+ * Saves every take and returns where to share each one from, in order. `save` puts a take in Photos and says
+ * where. `saved` holds the ones an earlier, failed try already put there, so trying again adds no copies:
+ * `again` says where to share those from, given where it was. A finished export takes its own takes off it:
+ * exporting again on purpose saves everything again.
  */
-export async function saveClips(takes: Take[], saved: Set<string>, save: (take: Take) => Promise<unknown>): Promise<void> {
+export async function saveClips(
+  takes: Take[],
+  saved: Map<string, string>,
+  save: (take: Take) => Promise<string>,
+  again: (take: Take, was: string) => Promise<string>,
+): Promise<string[]> {
+  const uris: string[] = [];
   for (const take of takes) {
-    if (saved.has(keyOf(take))) continue;
-    await save(take);
-    saved.add(keyOf(take));
+    const was = saved.get(keyOf(take));
+    const uri = was === undefined ? await save(take) : await again(take, was);
+    if (was === undefined) saved.set(keyOf(take), uri);
+    uris.push(uri);
   }
   // Whatever the trim was: a take saved whole by the failed try, then trimmed, leaves nothing behind.
-  for (const key of [...saved]) if (takes.some(({ clip }) => key === clip || key.startsWith(`${clip} `))) saved.delete(key);
+  for (const key of [...saved.keys()]) if (takes.some(({ clip }) => key === clip || key.startsWith(`${clip} `))) saved.delete(key);
+  return uris;
 }

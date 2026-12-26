@@ -33,19 +33,21 @@ import {
 } from 'react-native-vision-camera';
 import { useCaptureButtons } from './modules/capture-buttons';
 import ClipJoiner from './modules/clip-joiner';
+import ShareMenu from './modules/share-menu';
 import { recordedCount, sceneHeaderLabel } from './src/a11y';
 import { type Capture, fpsNote, resolutionNote } from './src/captureNote';
 import { IconButton, Pill, RecordButton, SceneDots } from './src/components/Controls';
 import { ExportSheet } from './src/components/ExportSheet';
 import { Guides } from './src/components/Guides';
 import { MicNotice } from './src/components/MicNotice';
+import { SavedSheet } from './src/components/SavedSheet';
 import { SceneEditor } from './src/components/SceneEditor';
 import { ScriptCard } from './src/components/ScriptCard';
 import { ScriptEditor } from './src/components/ScriptEditor';
 import { ScriptList } from './src/components/ScriptList';
 import { SettingsSheet } from './src/components/SettingsSheet';
 import { TakePlayer } from './src/components/TakePlayer';
-import { type ExportKind, saveClips, someSaved, type Take, takesOf } from './src/exporter';
+import { type ExportKind, saveClips, savedRow, someSaved, type Take, takesOf } from './src/exporter';
 import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
 import { cameraLayout, HEADER, surroundWidth, trimFrame } from './src/frame';
@@ -196,6 +198,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const [sheet, setSheet] = useState(false);
   const [list, setList] = useState(false);
   const [exportSheet, setExportSheet] = useState(false);
+  // What the panel after an export offers to send. It keeps its words while it slides away.
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedExport, setSavedExport] = useState<{ title: string; detail: string; uris: string[] } | null>(null);
   // 'edit' edits the open script, 'new' pastes a new one.
   const [editor, setEditor] = useState<'edit' | 'new' | null>(() => (lib.scripts.length === 0 ? 'new' : null));
   // The words of the current scene are being changed in the card.
@@ -487,7 +492,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     if (count === 0) {
       setCount(null);
       // Only start if the camera screen is still live and nothing else took over meanwhile.
-      if (!isRecording.current && appActive && !editor && !editingScene && !list && !handoff && !sheet && !exportSheet && !pending && !watching && busy === null) {
+      if (!isRecording.current && appActive && !editor && !editingScene && !list && !handoff && !sheet && !exportSheet && !savedOpen && !pending && !watching && busy === null) {
         startRecording();
       }
       return;
@@ -634,12 +639,16 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   };
 
   // Clips a failed export already put in Photos, so trying again does not add them twice.
-  const exported = useRef(new Set<string>());
+  const exported = useRef(new Map<string, string>());
   // Joined videos left behind when the app was closed during an export.
   useEffect(clearExports, []);
+  // When the panel's share menu was last opened, or 0 when it wasn't.
+  const menuOpened = useRef(0);
   const runExport = async (kind: ExportKind) => {
     const takes = takesOf(scenes);
-    const perm = await requestPermissionsAsync(true);
+    // Android 9 and older only let an app pass on a gallery video it may read itself; everywhere else adding is enough.
+    const addOnly = !(Platform.OS === 'android' && Platform.Version < 29);
+    const perm = await requestPermissionsAsync(addOnly);
     if (!perm.granted) {
       Alert.alert('Photos access needed', 'Allow Cuecard to add to Photos in Settings.', [
         { text: 'Cancel', style: 'cancel' },
@@ -647,41 +656,67 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
       ]);
       return;
     }
+    // The last export's files, which an app it was sent to may have been reading until now.
+    clearExports();
     const input = ({ clip, trim }: Take) => ({ uri: clipUri(clip), ...trim });
-    // A trimmed take is cut into a new file first; a whole one is saved as it is.
-    const save = async (take: Take) =>
-      Asset.create(take.trim ? await ClipJoiner.join([input(take)], joinedOutputUri()) : clipUri(take.clip));
+    const join = (parts: Take[]) => ClipJoiner.join(parts.map(input), joinedOutputUri());
+    // A trimmed take is cut into a new file first; a whole one is used as it is.
+    const fileOf = async (take: Take) => (take.trim ? join([take]) : clipUri(take.clip));
+    // Saves a file and says where to share it from: Android's gallery copy, which outlives our file. On iPhone
+    // Cuecard may only add to Photos, not read it, so our own file is shared.
+    const toPhotos = async (file: string) => {
+      const { id } = await Asset.create(file);
+      return Platform.OS === 'android' ? id : file;
+    };
+    const save = async (take: Take) => toPhotos(await fileOf(take));
     try {
-      let done: string;
+      let uris: string[];
       if (kind === 'full') {
         setBusy('Making the full video…');
         // One take is already the whole video: nothing to join.
-        if (takes.length === 1) await save(takes[0]);
-        else await Asset.create(await ClipJoiner.join(takes.map(input), joinedOutputUri()));
-        done = `The full video, ${takes.length} ${takes.length === 1 ? 'scene' : 'scenes'}.`;
+        uris = [takes.length === 1 ? await save(takes[0]) : await toPhotos(await join(takes))];
       } else if (kind === 'scene') {
         const [take] = takesOf([scenes[current]]);
         if (!take) return;
         setBusy(`Saving scene ${current + 1}…`);
-        await save(take);
-        done = `Scene ${current + 1}.`;
+        uris = [await save(take)];
       } else {
         setBusy('Saving clips…');
-        await saveClips(takes, exported.current, save);
-        done = `${takes.length} separate ${takes.length === 1 ? 'clip' : 'clips'}.`;
+        // The failed try's cut files are gone, so on iPhone a trimmed take it saved is cut again to share.
+        uris = await saveClips(takes, exported.current, save, async (take, was) => (Platform.OS === 'android' ? was : fileOf(take)));
       }
+      if (Platform.OS === 'android') clearExports();
       setBusy(null);
-      Alert.alert('Saved to Photos', done);
+      menuOpened.current = 0;
+      setSavedExport({ ...savedRow(scenes, current, kind), uris });
+      setSavedOpen(true);
     } catch (e) {
+      clearExports();
       setBusy(null);
       const some = kind === 'clips' && someSaved(takes, exported.current);
       const left = some
         ? 'Some clips are already in Photos. Try again to save the rest.'
         : 'Your takes are still here. Try again.';
       Alert.alert('Export failed', `${(e as Error).message}\n\n${left}`);
-    } finally {
-      clearExports();
     }
+  };
+  /** Opens the phone's share menu over the panel, which stays: the video can go to another app next. */
+  const sendTo = async () => {
+    // A double tap must not open two menus.
+    if (!savedExport || Date.now() - menuOpened.current < 1000) return;
+    menuOpened.current = Date.now();
+    try {
+      await ShareMenu.open(savedExport.uris);
+    } catch (e) {
+      Alert.alert('Could not open the share menu', `${(e as Error).message}\n\nThe video is in Photos. You can share it from there.`);
+    }
+  };
+  const closeSaved = async () => {
+    // On iPhone the tap that puts the share menu away lands on the panel too. It must only close the menu.
+    if (Platform.OS === 'ios' && (await ShareMenu.isOpen())) return;
+    setSavedOpen(false);
+    // Once the menu was open, another app may still be reading: the next export or start clears up instead.
+    if (menuOpened.current === 0) clearExports();
   };
   // One export at a time: the first one's clean-up would delete the second one's joined video.
   const exporting = useRef(false);
@@ -761,13 +796,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
   // Volume buttons or a Bluetooth remote start and stop recording, only while the camera screen shows.
   useCaptureButtons(
-    appActive && !editor && !editingScene && !list && !handoff && !sheet && !exportSheet && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
+    appActive && !editor && !editingScene && !list && !handoff && !sheet && !exportSheet && !savedOpen && !playUri && !pending && busy === null && scenes.length > 0 && !!device,
     () => (recording ? stopRecording() : beginRecording()),
   );
 
   const hasScenes = scenes.length > 0;
   const anyRecorded = scenes.some((s) => s.clip);
-  const locked = editingScene || arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
+  const locked = editingScene || savedOpen || arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
   const readSec = readingSeconds(scenes[current]?.text ?? '');
   const takeSec = currentClip ? takeSeconds(scenes[current]) : undefined;
@@ -1096,6 +1131,14 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         landscape={landscape}
         onClose={() => setExportSheet(false)}
         onPick={pickExport}
+      />
+      <SavedSheet
+        visible={savedOpen}
+        title={savedExport?.title ?? ''}
+        detail={savedExport?.detail ?? ''}
+        landscape={landscape}
+        onClose={closeSaved}
+        onSend={sendTo}
       />
       <ScriptList
         visible={list}
