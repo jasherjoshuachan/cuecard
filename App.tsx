@@ -935,6 +935,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
             width={cardWidth}
             // A landscape phone is short: a full card plus the notice would run into the controls.
             lines={landscape && showMicNotice ? 2 : 4}
+            atLeast={landscape ? 1 : 3}
             // A tap in the same moment as the record button must not cover a take that is starting.
             onEdit={() => !starting.current && !isRecording.current && !askingStorage.current && setEditingScene(true)}
             disabled={locked}

@@ -88,6 +88,15 @@ test('the header and three zoom chips fit beside each other on every phone', () 
   }
 });
 
+test('on a 320 wide screen the zoom chips still stay clear of the record button', () => {
+  // iPhones with Display Zoom: with a notch, and an SE.
+  for (const [h, top, bottom] of [[693, 47, 34], [568, 20, 0]]) {
+    const { edge, chip } = cameraLayout(320, h, { top, bottom });
+    assert.deepEqual([edge, chip], [10, 32], `320 x ${h}`);
+    assert.ok(3 * chip + CHIP_GAPS <= (320 - 2 * edge - RECORD) / 2, `320 x ${h}`);
+  }
+});
+
 test('the iPhones keep one edge for the video and both rows', () => {
   for (const [name, w, h, top, bottom, between] of PHONES) {
     if (!between || !name.startsWith('iPhone')) continue;

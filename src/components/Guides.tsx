@@ -17,7 +17,7 @@ export function Guides({ frame, insets, band, labelFloor }: Props) {
       {band && (
         <View style={[styles.band, { top: band.top - frame.y, height: band.bottom - band.top }]}>
           {/* In landscape the band can reach the screen's bottom edge: lift the label clear of the system bar. */}
-          <Text style={[styles.bandLabel, { marginBottom: 4 + Math.max(0, band.bottom - labelFloor) }]}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.bandLabel, { marginBottom: 4 + Math.max(0, band.bottom - labelFloor) }]}>
             Keep your face in the band
           </Text>
         </View>

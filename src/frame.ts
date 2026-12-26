@@ -29,7 +29,9 @@ const MIN_EDGE = 16;
 export const HEADER_WIDTH = 348;
 /** Three zoom chips with 4 between them and 8 to the record button take 3 chips + CHIP_GAPS. */
 export const CHIP_GAPS = 16;
-const CHIP = { min: 36, max: 40 };
+const CHIP = { min: 32, max: 40 };
+/** Under 350 wide (an iPhone with Display Zoom is 320) the button row reaches closer to the screen's edge. */
+const NARROW_EDGE = 10;
 
 export type CameraLayout = {
   frame: Rect;
@@ -53,8 +55,9 @@ export type CameraLayout = {
 export function cameraLayout(screenW: number, screenH: number, safe: { top: number; bottom: number }): CameraLayout {
   const full = videoFrame(screenW, screenH);
   const covers = full.y <= safe.top && full.y + full.height >= screenH - safe.bottom - RECORD_BOTTOM;
+  const minEdge = screenW < 350 ? NARROW_EDGE : MIN_EDGE;
   if (screenW > screenH || covers) {
-    return { frame: full, between: false, edge: MIN_EDGE, chip: chipWidth(screenW, MIN_EDGE), buttonBottom: safe.bottom + 12, buttonGap: 0 };
+    return { frame: full, between: false, edge: minEdge, chip: chipWidth(screenW, minEdge), buttonBottom: safe.bottom + 12, buttonGap: 0 };
   }
   const buttonBottom = safe.bottom + RECORD_BOTTOM;
   const buttonTop = screenH - buttonBottom - RECORD;
@@ -64,7 +67,7 @@ export function cameraLayout(screenW: number, screenH: number, safe: { top: numb
   const x = (screenW - width) / 2;
   // A header icon's symbol sits 12 or more inside its button, so the row may reach 12 past the edge.
   const fits = Math.min((screenW - HEADER_WIDTH) / 2 + 12, (screenW - RECORD) / 2 - 3 * CHIP.min - CHIP_GAPS);
-  const edge = Math.max(MIN_EDGE, Math.min(x, fits));
+  const edge = Math.max(minEdge, Math.min(x, fits));
   return { frame: { x, y, width, height }, between: true, edge, chip: chipWidth(screenW, edge), buttonBottom, buttonGap: buttonTop - y - height };
 }
 

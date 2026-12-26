@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SCRIPT_GROWTH, shownLines } from '../cardLines';
 import { colors, radius, space, type } from '../theme';
 
 type Props = {
@@ -11,19 +12,23 @@ type Props = {
   width: number;
   /** Lines shown before the card scrolls. */
   lines?: number;
+  /** Lines to show even when large text on the phone makes the card taller for it. */
+  atLeast: number;
   /** Tapping the card opens its words for editing. */
   onEdit: () => void;
   disabled: boolean;
 };
 
 /** The cue card: one scene's words, static, under the lens. Scrolls by finger past `lines`. */
-export function ScriptCard({ index, total, text, size, mirror, width, lines = 4, onEdit, disabled }: Props) {
+export function ScriptCard({ index, total, text, size, mirror, width, lines = 4, atLeast, onEdit, disabled }: Props) {
   const lineHeight = Math.round(size * 1.3);
+  const [drawn, setDrawn] = useState(lineHeight);
+  const shown = shownLines(lines, lineHeight, drawn, atLeast);
   // A swipe or pinch that starts here can end as a press: only a still finger opens the words.
   const pressedAt = useRef<{ x: number; y: number } | null>(null);
   return (
     <View style={[styles.card, { width }]}>
-      <ScrollView style={{ maxHeight: lineHeight * lines }} showsVerticalScrollIndicator>
+      <ScrollView style={{ maxHeight: Math.max(lineHeight, drawn) * shown }} showsVerticalScrollIndicator>
         {/* Inside the ScrollView: around it, Android would never scroll the words. */}
         <Pressable
           onPressIn={(e) => {
@@ -40,7 +45,13 @@ export function ScriptCard({ index, total, text, size, mirror, width, lines = 4,
           accessibilityLabel={`Scene ${index + 1} of ${total}. ${text}`}
           accessibilityHint="Edits these words"
         >
-          <Text style={[styles.script, { fontSize: size, lineHeight }, mirror && styles.mirror]}>{text}</Text>
+          <Text
+            maxFontSizeMultiplier={SCRIPT_GROWTH}
+            onTextLayout={(e) => e.nativeEvent.lines.length > 0 && setDrawn(e.nativeEvent.lines[0].height)}
+            style={[styles.script, { fontSize: size, lineHeight }, mirror && styles.mirror]}
+          >
+            {text}
+          </Text>
         </Pressable>
       </ScrollView>
     </View>

@@ -61,7 +61,7 @@ export function Pill({
       hitSlop={{ top: 6, bottom: 6, left: width ? 2 : 0, right: width ? 2 : 0 }}
       style={[styles.pill, beside && styles.beside, width !== undefined && { width, minWidth: 0, paddingHorizontal: 0 }, active && styles.pillActive]}
     >
-      <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={width ? 1.2 : undefined}>{label}</Text>
+      <Text style={[styles.pillText, active && styles.pillTextActive]} maxFontSizeMultiplier={width ? 1.2 : 1.4}>{label}</Text>
     </Pressable>
   );
 }
