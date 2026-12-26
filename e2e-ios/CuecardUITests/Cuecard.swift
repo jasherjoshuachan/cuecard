@@ -27,7 +27,8 @@ class CuecardTestCase: XCTestCase {
 
   /// The panel after a save names what was saved, then its length, which differs per run.
   func seeSaved(_ row: String, file: StaticString = #filePath, line: UInt = #line) {
-    let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(row), 0:")).firstMatch
+    let pattern = NSRegularExpression.escapedPattern(for: row) + ", [0-9]+:[0-9]{2}.*"
+    let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
     XCTAssertTrue(saved.waitForExistence(timeout: 8), "not saved: \(row)", file: file, line: line)
   }
 

@@ -154,7 +154,7 @@ export function hasFootage(pathOrUri: string | undefined): boolean {
   }
 }
 
-/** Deletes joined videos left in the app after an export: Photos has its own copy, or the export failed. */
+/** Deletes joined, trimmed or copied videos left in the app after an export: Photos has its own copy, or the export failed. */
 export function clearExports() {
   try {
     if (exportDir.exists) for (const f of exportDir.list()) f.delete();
@@ -166,4 +166,12 @@ export function clearExports() {
 export function joinedOutputUri(): string {
   ensureDirs();
   return new File(exportDir, `cuecard-${Date.now()}.mp4`).uri;
+}
+
+/** Copies a take next to the joined videos, so it can be shared while the take itself is replaced or deleted. */
+export function copyForExport(name: string): string {
+  ensureDirs();
+  const copy = new File(exportDir, clipName(name));
+  new File(clipsDir, clipName(name)).copySync(copy, { overwrite: true });
+  return copy.uri;
 }
