@@ -11,10 +11,12 @@ type Props = {
   landscape: boolean;
   onClose: () => void;
   onPick: (kind: ExportKind) => void;
+  /** The add-on's row (src/pro.ts), under the three choices. */
+  finish?: { title: string; detail: string; onPress: () => void };
 };
 
 /** What to save to Photos: the full video, the open scene, or every scene on its own. A tap saves. */
-export function ExportSheet({ visible, scenes, current, landscape, onClose, onPick }: Props) {
+export function ExportSheet({ visible, scenes, current, landscape, onClose, onPick, finish }: Props) {
   const note = leftOutNote(scenes);
   return (
     <Sheet visible={visible} title="Save to Photos" closeLabel="Cancel" onClose={onClose} landscape={landscape}>
@@ -36,6 +38,20 @@ export function ExportSheet({ visible, scenes, current, landscape, onClose, onPi
           {r.length && <Text style={styles.length}>{r.length}</Text>}
         </Pressable>
       ))}
+      {finish && (
+        <Pressable
+          onPress={finish.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${finish.title}. ${finish.detail}`}
+          style={({ pressed }) => [rowStyles.row, pressed && { opacity: 0.6 }]}
+        >
+          <View style={rowStyles.words}>
+            <Text style={rowStyles.title}>{finish.title}</Text>
+            <Text style={rowStyles.detail}>{finish.detail}</Text>
+          </View>
+          <View style={styles.chevron} />
+        </Pressable>
+      )}
     </Sheet>
   );
 }
@@ -59,4 +75,13 @@ export const rowStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   note: { ...type.header, fontWeight: '400', color: colors.textSecondary, marginBottom: space(1.5) },
   length: { ...type.timer, color: colors.textSecondary },
+  chevron: {
+    width: 11,
+    height: 11,
+    marginRight: 4,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+    borderColor: colors.textSecondary,
+    transform: [{ rotate: '45deg' }],
+  },
 });

@@ -50,9 +50,10 @@ import { TakePlayer } from './src/components/TakePlayer';
 import { type ExportKind, saveClips, savedRow, someSaved, type Take, takesOf } from './src/exporter';
 import { clampExposure, exposureStep } from './src/exposure';
 import { faceBand } from './src/faceBand';
-import { cameraLayout, HEADER, surroundWidth, trimFrame } from './src/frame';
+import { cameraLayout, finishFrame, HEADER, surroundWidth, trimFrame } from './src/frame';
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
+import { pro } from './src/pro';
 import { editScene, sameWords } from './src/project';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
@@ -249,6 +250,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   useEffect(() => setMuted(true), [playUri]);
   // The take on screen is being trimmed.
   const [trimming, setTrimming] = useState(false);
+  // The add-on's panel (src/pro.ts) is open under the take, and its size.
+  const [finishing, setFinishing] = useState(false);
+  const [panel, setPanel] = useState({ width: 0, height: 0 });
 
   // Counts up to replace a stuck recorder with a new one. Not useVideoOutput: it can't be told to start over.
   const [outputRound, setOutputRound] = useState(0);
@@ -646,7 +650,9 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   // When the panel's share menu was last opened, or 0 when it wasn't.
   const menuOpened = useRef(0);
   const runExport = async (kind: ExportKind) => {
-    const takes = takesOf(scenes);
+    // Only a choice that changes the videos: without one, or without the add-on, takes are saved as they are.
+    const finish = pro?.changes(settings.finish) ? (settings.finish ?? '') : undefined;
+    const takes = takesOf(scenes, finish);
     // Android 9 and older only let an app pass on a gallery video it may read itself; everywhere else adding is enough.
     const addOnly = !(Platform.OS === 'android' && Platform.Version < 29);
     const perm = await requestPermissionsAsync(addOnly);
@@ -660,11 +666,14 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     // The last export's files, which an app it was sent to may have been reading until now.
     clearExports();
     const input = ({ clip, trim }: Take) => ({ uri: clipUri(clip), ...trim });
-    const join = (parts: Take[]) => ClipJoiner.join(parts.map(input), joinedOutputUri());
-    // A trimmed take is cut into a new file first. A whole one is used as it is, but on iPhone, where our own file
+    const join = (parts: Take[]) =>
+      pro && finish !== undefined
+        ? pro.make(parts.map((t) => ({ ...input(t), text: t.text ?? '' })), joinedOutputUri(), settings.finish)
+        : ClipJoiner.join(parts.map(input), joinedOutputUri());
+    // A trimmed or finished take is made into a new file first. A whole one is used as it is, but on iPhone, where our own file
     // is shared, as a copy: recording the scene again must not take the video from an app still reading it.
     const fileOf = async (take: Take) => {
-      if (take.trim) return join([take]);
+      if (take.trim || take.finish !== undefined) return join([take]);
       return Platform.OS === 'ios' ? copyForExport(take.clip) : clipUri(take.clip);
     };
     // Saves a file and says where to share it from: Android's gallery copy, which outlives our file. On iPhone
@@ -681,13 +690,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         // One take is already the whole video: nothing to join.
         uris = [takes.length === 1 ? await save(takes[0]) : await toPhotos(await join(takes))];
       } else if (kind === 'scene') {
-        const [take] = takesOf([scenes[current]]);
+        const [take] = takesOf([scenes[current]], finish);
         if (!take) return;
         setBusy(`Saving scene ${current + 1}…`);
         uris = [await save(take)];
       } else {
         setBusy('Saving clips…');
-        // The failed try's cut files are gone, so on iPhone a trimmed take it saved is cut again to share.
+        // The failed try's cut files are gone, so on iPhone a take it saved is made or copied again to share.
         uris = await saveClips(takes, exported.current, save, async (take, was) => (Platform.OS === 'android' ? was : fileOf(take)));
       }
       if (Platform.OS === 'android') clearExports();
@@ -739,6 +748,24 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         exporting.current = false;
       }
     });
+  };
+
+  /** Opens the add-on's panel under the open scene's take, or the first one there is. */
+  const openFinish = () => {
+    if (exporting.current || !exportSheet) return;
+    const at = scenes[current].clip ? current : scenes.findIndex((s) => s.clip);
+    const clip = scenes[at]?.clip;
+    if (!clip) return;
+    if (at !== current) update({ current: at });
+    setFinishing(true);
+    setWatching(clip);
+    setExportSheet(false);
+  };
+  /** Back to the save sheet, which waits for the choice. */
+  const closeFinish = () => {
+    setWatching(null);
+    setFinishing(false);
+    setExportSheet(true);
   };
 
   // Pinch to zoom, without extra gesture libraries.
@@ -806,6 +833,12 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   );
 
   const hasScenes = scenes.length > 0;
+  const finishTake = finishing && watching && scenes[current] ? { uri: clipUri(watching), text: scenes[current].text, ...scenes[current].trim } : null;
+  const Overlay = pro?.Overlay;
+  const playFrame = trimming ? trimFrame(layout) : finishTake ? finishFrame(layout, W, H, safe, panel) : frame;
+  // The add-on may need the part of the picture under the face.
+  const floor = pro?.floor(settings.finish, landscape);
+  const bandBottom = floor === undefined ? clearBottom : Math.min(clearBottom, frame.y + floor * frame.height);
   const anyRecorded = scenes.some((s) => s.clip);
   const locked = editingScene || savedOpen || arming || recording || count !== null || handoff !== null || pending !== null || watching !== null || busy !== null;
   const currentClip = scenes[current]?.clip;
@@ -882,12 +915,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
       {/* The video is smaller while trimming: hide the paused camera picture behind it. */}
       {trimming && between && <View style={[frameBox, { backgroundColor: colors.background }]} />}
+      {finishTake && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />}
       {playUri ? (
         <TakePlayer
           key={playUri}
           uri={playUri}
-          frame={trimming ? trimFrame(layout) : frame}
-          corner={between ? radius.video : 0}
+          frame={playFrame}
+          corner={between || finishTake ? radius.video : 0}
           muted={muted}
           onToggleSound={() => setMuted((m) => !m)}
           trim={pending ? pending.trim : scenes[current]?.trim}
@@ -897,12 +931,13 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           trimBottom={buttonBottom}
           onTrimCancel={() => setTrimming(false)}
           onTrimSave={saveTrim}
+          over={Overlay && finishTake ? (player) => <Overlay player={player} take={finishTake} finish={settings.finish} frame={playFrame} /> : undefined}
         />
       ) : (
         <Guides
           frame={frame}
           insets={insetsFor(settings.guide, landscape)}
-          band={settings.faceBand ? faceBand(frame, clearTop, clearBottom, landscape, insetsFor(settings.guide, false) ?? insetsFor('all-portrait', false)!) : null}
+          band={settings.faceBand ? faceBand(frame, clearTop, bandBottom, landscape, insetsFor(settings.guide, false) ?? insetsFor('all-portrait', false)!) : null}
           labelFloor={H - safe.bottom}
         />
       )}
@@ -950,7 +985,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
           </View>
           <View style={[styles.headerRight, between && styles.headerSide]}>
             <IconButton label="Export to Photos" glyph="⤓" disabled={locked || !anyRecorded} onPress={() => setExportSheet(true)} />
-            <IconButton label="Settings" glyph="⚙︎" disabled={editingScene || trimming || arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
+            <IconButton label="Settings" glyph="⚙︎" disabled={editingScene || trimming || finishing || arming || recording || count !== null || handoff !== null} onPress={() => setSheet(true)} />
           </View>
         </View>
         {playUri ? null : hasScenes && editingScene ? (
@@ -995,8 +1030,8 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
 
       {/* Bottom: record flow. The trim box takes its place while trimming. */}
       <View
-        style={[styles.bottom, { paddingBottom: buttonBottom, paddingLeft: safe.left, paddingRight: safe.right }, trimming && styles.hidden]}
-        onLayout={(e) => !trimming && setClearBottom(e.nativeEvent.layout.y)}
+        style={[styles.bottom, { paddingBottom: buttonBottom, paddingLeft: safe.left, paddingRight: safe.right }, (trimming || finishing) && styles.hidden]}
+        onLayout={(e) => !trimming && !finishing && setClearBottom(e.nativeEvent.layout.y)}
       >
         {/* Fixed-height slot so the timer or toast never moves the controls (and the face band edge). */}
         <View style={[styles.statusSlot, between && { justifyContent: 'flex-end' }]}>
@@ -1097,6 +1132,17 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         )}
       </View>
 
+      {pro && finishTake && (
+        <pro.Panel
+          take={finishTake}
+          finish={settings.finish}
+          landscape={landscape}
+          onChange={(finish) => setLib((l) => ({ ...l, settings: { ...l.settings, finish } }))}
+          onDone={closeFinish}
+          onSize={setPanel}
+        />
+      )}
+
       {busy && (
         <View style={[StyleSheet.absoluteFill, styles.center, styles.busy]}>
           <ActivityIndicator color={colors.text} />
@@ -1136,6 +1182,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
         landscape={landscape}
         onClose={() => setExportSheet(false)}
         onPick={pickExport}
+        finish={pro ? { ...pro.row(settings.finish), onPress: openFinish } : undefined}
       />
       <SavedSheet
         visible={savedOpen}

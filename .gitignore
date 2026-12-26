@@ -44,6 +44,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# optional add-on, its own repo (src/pro.ts)
+/modules/cuecard-pro/
+
 # generated native folders
 modules/*/android/build/
 

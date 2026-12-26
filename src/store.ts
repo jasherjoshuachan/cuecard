@@ -26,6 +26,8 @@ export type Settings = {
   sameLook: boolean;
   /** Brightness (exposure bias): stops on iPhone, camera steps on Android. */
   exposure: number;
+  /** The add-on's stored choice (src/pro.ts). */
+  finish?: string;
 };
 export type { Script } from './library';
 export type Scripts = Library<Settings>;
