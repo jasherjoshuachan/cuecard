@@ -54,7 +54,7 @@ import { cameraLayout, finishFrame, HEADER, surroundWidth, trimFrame } from './s
 import { activeScript, duplicateScript, newId, removeScript } from './src/library';
 import { brighten, fitLook, type Locks, type Look, longestExposure, lookToApply, shouldTakeLook } from './src/look';
 import { pro } from './src/pro';
-import { clipsIn, editScene, sameWords, type Scene } from './src/project';
+import { clipsIn, editScene, sameWords, type Scene, versionedScene } from './src/project';
 import { insetsFor } from './src/safeZones';
 import { createSaver } from './src/saver';
 import { startedInTime } from './src/startLimit';
@@ -557,7 +557,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     clearPending();
     update({ scenes: next, current: version ? pending.scene : Math.min(pending.scene + 1, scenes.length - 1) });
     setSaved(
-      recordedCount(next) === next.length && pending.scene === scenes.length - 1
+      !version && recordedCount(next) === next.length && pending.scene === scenes.length - 1
         ? `All ${scenes.length} scenes saved · tap ⤓ to export`
         : `Scene ${pending.scene + 1} saved`,
     );
@@ -722,16 +722,25 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
     // One take is already the whole video: nothing to join.
     const make = (video: Video) => (video.length === 1 ? fileOf(video[0]) : join(video));
     try {
-      if (kind !== 'full') setBusy(kind === 'scene' ? `Saving scene ${current + 1}…` : 'Saving clips…');
+      // Before any work: this also locks the screen, so no take in use is replaced.
+      const working = (i: number) => {
+        if (kind === 'scene') setBusy(`Saving scene ${current + 1}…`);
+        else if (kind === 'clips') setBusy('Saving clips…');
+        else setBusy(toSave.length === 1 ? 'Making the full video…' : `Making video ${i + 1} of ${toSave.length}…`);
+      };
       const uris = await saveVideos(
         toSave,
         already,
         async (video, i) => {
-          if (kind === 'full') setBusy(toSave.length === 1 ? 'Making the full video…' : `Making video ${i + 1} of ${toSave.length}…`);
+          working(i);
           return toPhotos(await make(video));
         },
         // The failed try's files are gone, so on iPhone a video it saved is made or copied again to share.
-        async (video, was) => (Platform.OS === 'android' ? was : make(video)),
+        async (video, was, i) => {
+          if (Platform.OS === 'android') return was;
+          working(i);
+          return make(video);
+        },
       );
       if (Platform.OS === 'android') clearExports();
       setBusy(null);
@@ -871,8 +880,7 @@ function RecorderScreen({ micGranted, micOff }: { micGranted: boolean; micOff: b
   const hasScenes = scenes.length > 0;
   const finishTake = finishing && watching && scenes[current] ? { uri: clipUri(watching), text: scenes[current].text, ...scenes[current].trim } : null;
   const Overlay = pro?.Overlay;
-  // On the first scene, and wherever a scene with other versions went when the script was edited.
-  const VersionsBar = hasScenes && !playUri && !editingScene && (current === 0 || scenes[current].others) ? pro?.versions?.Bar : undefined;
+  const VersionsBar = hasScenes && !playUri && !editingScene && current === versionedScene(scenes) ? pro?.versions?.Bar : undefined;
   const cardLocked = () => starting.current || isRecording.current || askingStorage.current;
   const playFrame = trimming ? trimFrame(layout) : finishTake ? finishFrame(layout, W, H, safe, panel) : frame;
   // The add-on may need the part of the picture under the face.

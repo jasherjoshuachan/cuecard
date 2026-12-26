@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clipName, clipsIn, editScene, openVersion, planScript, sameWords, versionsOf } from '../src/project.ts';
+import { clipName, clipsIn, editScene, openVersion, planScript, sameWords, versionedScene, versionsOf } from '../src/project.ts';
 
 const old = [
   { text: 'One', clip: 'a.mp4', takes: 1 },
@@ -122,4 +122,23 @@ test('pasting the words of another version opens it, and removing the scene drop
   assert.deepEqual(versionsOf(back.scenes[0]), three);
   assert.deepEqual(planScript(old, ['Two']).dropped, ['a.mp4', 'c.mp4']);
   assert.deepEqual(planScript(old, ['New', 'A', 'Two']).dropped, []);
+});
+
+test('only one scene can have versions, also after a new first scene is put above it', () => {
+  assert.equal(versionedScene([take('One'), take('Two')]), 0);
+  const { scenes } = planScript([openVersion(three, 0), take('Two')], ['New', 'A', 'Two']);
+  assert.equal(versionedScene(scenes), 1);
+});
+
+test('other versions never move to a scene that is not theirs: when unclear, their takes count as dropped', () => {
+  const old = [openVersion(three, 0), take('Two', 'two.mp4')];
+  const where = (texts: string[]) => planScript(old, texts).scenes.map((s) => !!s.others);
+  assert.deepEqual(where(['A2', 'Two', 'More']), [true, false, false]);
+  assert.deepEqual(where(['A2', 'Two edited']), [true, false]);
+  for (const texts of [['New', 'A2', 'Two'], ['Two edited']]) {
+    assert.ok(!where(texts).includes(true));
+    assert.deepEqual(planScript(old, texts).dropped.slice(0, 2), ['a.mp4', 'c.mp4']);
+  }
+  const middle = [take('One'), openVersion(three, 1), take('Two')];
+  assert.deepEqual(planScript(middle, ['One', 'B2', 'Two']).dropped, []);
 });

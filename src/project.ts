@@ -56,18 +56,27 @@ function pairInOrder(old: Scene[], texts: string[]): number[] {
  * Applies a newly pasted script. A take follows its scene's words: a scene with the same text keeps its
  * take even when scenes are added, removed or moved around it. Unchanged scenes are matched in order, so
  * lines that repeat keep their own takes; a scene that moved then gets the first unused one with its words.
- * A scene whose words changed in place keeps its other versions, and opens the one that has the new words.
+ * A scene whose words changed in place keeps its other versions, and opens the one that has the new words. When it is
+ * not clear which scene it became, its takes are dropped too, so the user is asked first.
  * Returns the new scenes and the takes that would be dropped (changed or removed scenes).
  */
 export function planScript(old: Scene[], texts: string[]): { scenes: Scene[]; dropped: string[] } {
   const from = pairInOrder(old, texts);
   const used = new Set(from);
-  const scenes = texts.map((text, i): Scene | null => {
+  const cameFrom = texts.map((text, i) => {
     const at = from[i] >= 0 ? from[i] : old.findIndex((s, j) => s.text === text && !used.has(j));
-    if (at < 0) return null;
     used.add(at);
-    return { ...old[at] };
-  }).map((scene, i) => scene ?? (old[i]?.others && !used.has(i) ? reword(old[i], texts[i]) : { text: texts[i], takes: 0 }));
+    return at;
+  });
+  // Reworded in place: as many scenes as before, or the same ones (or none at all) right before and after it.
+  const [first, last] = [-1, old.length];
+  const near = (i: number) => (i < 0 ? first : i >= texts.length ? last : cameFrom[i] < 0 ? NaN : cameFrom[i]);
+  const scenes = texts.map((text, i): Scene => {
+    if (cameFrom[i] >= 0) return { ...old[cameFrom[i]] };
+    const same = texts.length === old.length;
+    const at = same ? i : near(i - 1) + 1;
+    return (same || near(i + 1) === at + 1) && old[at].others && !used.has(at) ? reword(old[at], text) : { text, takes: 0 };
+  });
   const kept = new Set(scenes.flatMap(clipsIn));
   const dropped = old.flatMap(clipsIn).filter((c) => !kept.has(c));
   return { scenes, dropped };
@@ -88,6 +97,12 @@ export function versionsOf({ others: o = [], at = 0, ...open }: Scene): Version[
 /** The scene with one of its versions open. One version alone is a plain scene. */
 export const openVersion = (all: Version[], at: number): Scene =>
   all.length < 2 ? { ...all[0] } : { ...all[at], others: all.filter((_, i) => i !== at), at };
+
+/**
+ * The one scene that can have other versions: the one that has them, wherever it went when the script was edited,
+ * else the first. Never two, or a full video could not hold every take.
+ */
+export const versionedScene = (scenes: Scene[]) => Math.max(0, scenes.findIndex((s) => s.others));
 
 /** True when two texts differ only in spaces or line breaks, so a take of one still fits the other. */
 export const sameWords = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();

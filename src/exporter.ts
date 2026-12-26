@@ -82,13 +82,13 @@ export async function saveVideos(
   videos: Video[],
   saved: Map<string, string>,
   save: (video: Video, index: number) => Promise<string>,
-  again: (video: Video, was: string) => Promise<string>,
+  again: (video: Video, was: string, index: number) => Promise<string>,
 ): Promise<string[]> {
   const uris: string[] = [];
   for (const [i, video] of videos.entries()) {
     const key = videoKey(video);
     const was = saved.get(key);
-    const uri = was === undefined ? await save(video, i) : await again(video, was);
+    const uri = was === undefined ? await save(video, i) : await again(video, was, i);
     if (was === undefined) saved.set(key, uri);
     uris.push(uri);
   }
